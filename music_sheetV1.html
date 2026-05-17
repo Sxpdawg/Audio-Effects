@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Music Sheet Creator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <!-- VexFlow for rendering music notation -->
+    <script src="https://cdn.jsdelivr.net/npm/vexflow/build/vexflow-min.js"></script>
+    <!-- jsPDF and html2canvas for PDF export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+        /* Scoped styles to prevent disrupting website header/footer */
+        #music-sheet-widget {
+            font-family: 'Space Mono', monospace;
+            background-color: #000000;
+            color: #FFFFFF;
+            padding: 30px;
+            border: 2px solid #333;
+            max-width: 900px;
+            margin: 20px auto;
+            box-sizing: border-box;
+        }
+
+        #music-sheet-widget * {
+            box-sizing: border-box;
+        }
+
+        #music-sheet-widget h2 {
+            margin: 0 0 25px 0;
+            text-transform: uppercase;
+            color: #FF0000;
+            font-size: 2rem;
+            font-weight: 700;
+            border-left: 10px solid #FF0000;
+            padding-left: 15px;
+        }
+
+        #music-sheet-widget .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        #music-sheet-widget button {
+            background-color: #000000;
+            color: #FFFFFF;
+            border: 2px solid #FFFFFF;
+            padding: 12px 24px;
+            font-family: 'Space Mono', monospace;
+            text-transform: uppercase;
+            cursor: pointer;
+            font-weight: 700;
+            transition: all 0.1s ease-in-out;
+        }
+
+        #music-sheet-widget button:hover {
+            background-color: #FFFFFF;
+            color: #000000;
+        }
+
+        #music-sheet-widget button:disabled {
+            opacity: 0.2;
+            cursor: not-allowed;
+            border-color: #333;
+        }
+
+        #music-sheet-widget .btn-render {
+            border-color: #FF0000;
+            color: #FF0000;
+        }
+
+        #music-sheet-widget .btn-export {
+            border-color: #FFFFFF;
+            background: #FFFFFF;
+            color: #000000;
+        }
+
+        #music-sheet-widget .notation-input {
+            width: 100%;
+            padding: 15px;
+            margin-bottom: 20px;
+            background-color: #111;
+            border: 1px solid #333;
+            color: #FFFFFF;
+            font-family: 'Space Mono', monospace;
+            font-size: 1rem;
+            min-height: 120px;
+            resize: vertical;
+        }
+
+        #music-sheet-widget .notation-help {
+            font-size: 0.8rem;
+            color: #888;
+            margin-bottom: 20px;
+            line-height: 1.6;
+        }
+        #music-sheet-widget .notation-help code {
+            background: #222;
+            color: #FF0000;
+            padding: 2px 5px;
+        }
+
+        #music-sheet-widget #sheet-output {
+            background-color: #FFFFFF; /* White background for the sheet itself */
+            padding: 20px;
+            border: 1px solid #555;
+            overflow-x: auto;
+        }
+        
+        #music-sheet-widget .error-banner {
+            background-color: #FF0000;
+            color: #000000;
+            padding: 10px;
+            margin-bottom: 20px;
+            display: none;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+    </style>
+</head>
+<body>
+
+<div id="music-sheet-widget">
+    <h2>Sheet Music Creator</h2>
+    
+    <div id="error-msg" class="error-banner"></div>
+
+    <div class="notation-help">
+        Enter notation below. Use comma-separated values. Format: <code>note/duration</code> (e.g., <code>C4/q, B4/8, A4/h, G4/w</code>).
+        <br>Durations: <code>w</code> (whole), <code>h</code> (half), <code>q</code> (quarter), <code>8</code>, <code>16</code>, <code>32</code>. Use <code>#</code> for sharp, <code>b</code> for flat. <code>r</code> for rest (e.g. <code>B4/h, C#5/q, D5/q, E5/r</code>).
+    </div>
+
+    <textarea id="notation-input" class="notation-input" spellcheck="false">C4/q, D4/q, E4/q, F4/q, G4/h, G4/h</textarea>
+
+    <div class="controls">
+        <button id="render-btn" class="btn-render">Render Sheet</button>
+        <button id="export-btn" class="btn-export" disabled>Export to PDF</button>
+    </div>
+
+    <!-- The rendered sheet music will appear here -->
+    <div id="sheet-output"></div>
+</div>
+
+<script>
+    (function() {
+        const { Factory, EasyScore, System } = Vex.Flow;
+
+        const input = document.getElementById('notation-input');
+        const renderBtn = document.getElementById('render-btn');
+        const exportBtn = document.getElementById('export-btn');
+        const outputDiv = document.getElementById('sheet-output');
+        const errorBanner = document.getElementById('error-msg');
+
+        function showError(message) {
+            errorBanner.textContent = "Error: " + message;
+            errorBanner.style.display = 'block';
+        }
+        
+        function hideError() {
+            errorBanner.style.display = 'none';
+        }
+
+        function renderSheetMusic() {
+            hideError();
+            const notation = input.value.trim();
+            if (!notation) {
+                showError("Notation input is empty.");
+                return;
+            }
+
+            try {
+                outputDiv.innerHTML = '';
+                const factory = new Factory({
+                    renderer: { elementId: 'sheet-output', width: 800, height: 150 },
+                });
+                
+                const score = factory.EasyScore();
+                const system = factory.System();
+
+                // Correctly create a voice and add it to a system with a stave
+                system.addStave({
+                    voices: [score.voice(score.notes(notation, { stem: 'auto' }))]
+                }).addClef('treble').addTimeSignature('4/4');
+
+                factory.draw();
+                exportBtn.disabled = false;
+
+            } catch (e) {
+                showError(e.message);
+                exportBtn.disabled = true;
+            }
+        }
+
+        function exportToPDF() {
+            exportBtn.disabled = true;
+            exportBtn.textContent = 'Exporting...';
+
+            html2canvas(outputDiv, {
+                scale: 2 // Render at a higher resolution for better PDF quality
+            }).then(canvas => {
+                const imgData = canvas.toDataURL('image/png');
+                const { jsPDF } = window.jspdf;
+                
+                // Determine PDF orientation based on sheet music width
+                const orientation = canvas.width > canvas.height ? 'l' : 'p';
+                const pdf = new jsPDF(orientation, 'px', [canvas.width, canvas.height]);
+                
+                pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+                pdf.save("music-sheet.pdf");
+
+                exportBtn.disabled = false;
+                exportBtn.textContent = 'Export to PDF';
+            }).catch(err => {
+                showError("Could not generate PDF. " + err.message);
+                exportBtn.disabled = false;
+                exportBtn.textContent = 'Export to PDF';
+            });
+        }
+        
+        renderBtn.addEventListener('click', renderSheetMusic);
+        exportBtn.addEventListener('click', exportToPDF);
+
+        // Initial render on page load
+        renderSheetMusic();
+    })();
+</script>
+
+</body>
+</html>

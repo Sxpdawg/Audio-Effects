@@ -1,0 +1,243 @@
+<div id="mdb-timed-trainer-wrap">
+    <div class="mdb-inner">
+        <div class="mdb-header">
+            <h2 class="mdb-title">
+                TIMED CHALLENGE
+                <span id="mdbTimerDisplay">60s</span>
+            </h2>
+        </div>
+
+        <button id="mdbInitTrainer" onclick="initMDBTrainer()">INITIALIZE CHALLENGE engine</button>
+        
+        <div id="mdbTrainerUI" style="display:none;">
+            <div class="mdb-stats-bar">
+                <div class="mdb-stat">SCORE: <span id="mdbScore">0</span></div>
+                <div class="mdb-stat">STREAK: <span id="mdbStreak">0</span></div>
+                <div class="mdb-stat">BEST: <span id="mdbHighScore">0</span></div>
+            </div>
+
+            <div class="mdb-settings-row">
+                <select id="mdbMode" class="mdb-select-small" onchange="resetChallenge()">
+                    <option value="intervals">INTERVALS</option>
+                    <option value="chords">CHORDS</option>
+                </select>
+                <select id="mdbWave" class="mdb-select-small">
+                    <option value="triangle">TRIANGLE</option>
+                    <option value="sine">SINE</option>
+                    <option value="sawtooth">SAWTOOTH</option>
+                </select>
+            </div>
+
+            <div class="mdb-display-box">
+                <div id="mdbFeedback" class="mdb-feedback-text">GET READY</div>
+                <div id="mdbProgressBar" class="mdb-progress"></div>
+            </div>
+
+            <button id="mdbStartBtn" class="mdb-main-btn" onclick="startTimedSession()">START 60s SESSION</button>
+
+            <div id="mdbGameLayer" style="opacity: 0.3; pointer-events: none;">
+                <div class="mdb-section-label">IDENTIFY THE SOUND</div>
+                <div id="mdbAnswerGrid" class="mdb-answer-grid">
+                    </div>
+                <button class="mdb-replay-btn" onclick="replaySound()">REPLAY SOUND</button>
+            </div>
+        </div>
+
+        <div class="mdb-footer">mixindabox</div>
+    </div>
+
+    <style>
+        #mdb-timed-trainer-wrap, #mdb-timed-trainer-wrap * {
+            box-sizing: border-box; margin: 0; padding: 0; border-radius: 0 !important;
+        }
+
+        #mdb-timed-trainer-wrap {
+            width: 100%; max-width: 650px; margin: 20px auto; background: #000;
+            color: #FFF; font-family: 'Space Mono', monospace; border: 2px solid #FFF;
+        }
+
+        .mdb-inner { padding: 2rem; }
+
+        .mdb-title {
+            text-transform: uppercase; border-bottom: 2px solid #FF0000;
+            padding-bottom: 10px; margin-bottom: 20px; display: flex;
+            justify-content: space-between; letter-spacing: 2px;
+        }
+
+        #mdbTimerDisplay { color: #FF0000; font-weight: bold; }
+
+        #mdbInitTrainer {
+            width: 100%; padding: 25px; background: #FF0000; color: #FFF; border: none;
+            font-family: 'Space Mono'; font-weight: bold; cursor: pointer; text-transform: uppercase;
+        }
+
+        /* STATS */
+        .mdb-stats-bar { display: flex; justify-content: space-between; background: #111; padding: 10px; margin-bottom: 10px; border: 1px solid #222; }
+        .mdb-stat { font-size: 0.7rem; color: #888; }
+        .mdb-stat span { color: #FFF; font-weight: bold; }
+
+        .mdb-settings-row { display: flex; gap: 10px; margin-bottom: 15px; }
+        .mdb-select-small { flex: 1; background: #000; color: #FFF; border: 1px solid #333; padding: 8px; font-family: 'Space Mono'; font-size: 0.7rem; }
+
+        /* DISPLAY */
+        .mdb-display-box {
+            background: #050505; border: 1px solid #222; padding: 40px 20px;
+            text-align: center; margin-bottom: 15px; position: relative;
+        }
+        .mdb-feedback-text { font-size: 1.2rem; font-weight: bold; text-transform: uppercase; letter-spacing: 4px; }
+        .mdb-progress { position: absolute; bottom: 0; left: 0; height: 3px; background: #FF0000; width: 0%; transition: width 0.1s linear; }
+
+        .mdb-main-btn {
+            width: 100%; padding: 20px; background: #FFF; color: #000; border: none;
+            font-family: 'Space Mono'; font-weight: bold; cursor: pointer; text-transform: uppercase; margin-bottom: 20px;
+        }
+
+        .mdb-section-label { font-size: 0.6rem; color: #666; margin-bottom: 10px; letter-spacing: 2px; }
+
+        /* GRID */
+        .mdb-answer-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .mdb-ans-btn {
+            padding: 15px 5px; background: #000; color: #FFF; border: 1px solid #333;
+            font-family: 'Space Mono'; font-size: 0.7rem; cursor: pointer;
+        }
+        .mdb-ans-btn.correct { background: #00FF00 !important; color: #000 !important; }
+        .mdb-ans-btn.wrong { background: #FF0000 !important; }
+
+        .mdb-replay-btn { width: 100%; margin-top: 15px; padding: 10px; background: transparent; color: #666; border: 1px solid #222; font-family: 'Space Mono'; cursor: pointer; font-size: 0.7rem; }
+
+        .mdb-footer {
+            margin-top: 30px; padding-top: 15px; border-top: 1px solid #222;
+            text-align: center; font-weight: bold; letter-spacing: 4px; text-transform: lowercase;
+        }
+
+        @media (max-width: 500px) { .mdb-answer-grid { grid-template-columns: 1fr 1fr; } }
+    </style>
+
+    <script>
+        (function() {
+            let audioCtx, score = 0, highscore = 0, streak = 0, timeLeft = 60;
+            let currentAnswer = "", isRunning = false, gameTimer, lastFreqs = [];
+            
+            const data = {
+                intervals: [
+                    { n: "m2", i: [0, 1] }, { n: "M2", i: [0, 2] }, { n: "m3", i: [0, 3] },
+                    { n: "M3", i: [0, 4] }, { n: "P4", i: [0, 5] }, { n: "Tri", i: [0, 6] },
+                    { n: "P5", i: [0, 7] }, { n: "m6", i: [0, 8] }, { n: "M6", i: [0, 9] },
+                    { n: "m7", i: [0, 10] }, { n: "M7", i: [0, 11] }, { n: "Oct", i: [0, 12] }
+                ],
+                chords: [
+                    { n: "MAJ", i: [0, 4, 7] }, { n: "MIN", i: [0, 3, 7] },
+                    { n: "DIM", i: [0, 3, 6] }, { n: "AUG", i: [0, 4, 8] },
+                    { n: "DOM7", i: [0, 4, 7, 10] }, { n: "MAJ7", i: [0, 4, 7, 11] }
+                ]
+            };
+
+            window.initMDBTrainer = function() {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                document.getElementById('mdbInitTrainer').style.display = 'none';
+                document.getElementById('mdbTrainerUI').style.display = 'block';
+                resetChallenge();
+            };
+
+            window.resetChallenge = function() {
+                const mode = document.getElementById('mdbMode').value;
+                const grid = document.getElementById('mdbAnswerGrid');
+                grid.innerHTML = '';
+                data[mode].forEach(item => {
+                    const b = document.createElement('button');
+                    b.className = 'mdb-ans-btn';
+                    b.innerText = item.n;
+                    b.onclick = () => submitAnswer(item.n, b);
+                    grid.appendChild(b);
+                });
+            };
+
+            window.startTimedSession = function() {
+                if(isRunning) return;
+                isRunning = true;
+                score = 0; streak = 0; timeLeft = 60;
+                document.getElementById('mdbScore').innerText = score;
+                document.getElementById('mdbStreak').innerText = streak;
+                document.getElementById('mdbStartBtn').style.display = 'none';
+                document.getElementById('mdbGameLayer').style.opacity = '1';
+                document.getElementById('mdbGameLayer').style.pointerEvents = 'auto';
+                
+                gameTimer = setInterval(() => {
+                    timeLeft--;
+                    document.getElementById('mdbTimerDisplay').innerText = timeLeft + "s";
+                    document.getElementById('mdbProgressBar').style.width = ((60 - timeLeft) / 60 * 100) + "%";
+                    if(timeLeft <= 0) endGame();
+                }, 1000);
+
+                nextQuestion();
+            };
+
+            function nextQuestion() {
+                if(!isRunning) return;
+                const mode = document.getElementById('mdbMode').value;
+                const item = data[mode][Math.floor(Math.random() * data[mode].length)];
+                currentAnswer = item.n;
+                
+                const root = 220 * Math.pow(2, Math.floor(Math.random() * 12) / 12);
+                lastFreqs = item.i.map(v => root * Math.pow(2, v / 12));
+                
+                document.querySelectorAll('.mdb-ans-btn').forEach(b => b.className = 'mdb-ans-btn');
+                playSound(lastFreqs);
+            }
+
+            function playSound(freqs) {
+                const wave = document.getElementById('mdbWave').value;
+                freqs.forEach((f, i) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = wave;
+                    osc.frequency.setValueAtTime(f, audioCtx.currentTime + (i * 0.4));
+                    gain.gain.setValueAtTime(0, audioCtx.currentTime + (i * 0.4));
+                    gain.gain.linearRampToValueAtTime(0.2, audioCtx.currentTime + (i * 0.4) + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (i * 0.4) + 0.35);
+                    osc.connect(gain).connect(audioCtx.destination);
+                    osc.start(audioCtx.currentTime + (i * 0.4));
+                    osc.stop(audioCtx.currentTime + (i * 0.4) + 0.4);
+                });
+            }
+
+            window.replaySound = () => playSound(lastFreqs);
+
+            function submitAnswer(n, btn) {
+                if(!isRunning || currentAnswer === "") return;
+                
+                if(n === currentAnswer) {
+                    score += (10 + (streak * 2));
+                    streak++;
+                    btn.classList.add('correct');
+                    document.getElementById('mdbFeedback').innerText = "+" + (10 + (streak * 2));
+                    setTimeout(nextQuestion, 400);
+                } else {
+                    streak = 0;
+                    btn.classList.add('wrong');
+                    document.getElementById('mdbFeedback').innerText = "STREAK BROKEN";
+                    // Brief delay so they see the red, then replay
+                    setTimeout(replaySound, 500);
+                }
+                document.getElementById('mdbScore').innerText = score;
+                document.getElementById('mdbStreak').innerText = streak;
+            }
+
+            function endGame() {
+                clearInterval(gameTimer);
+                isRunning = false;
+                document.getElementById('mdbGameLayer').style.opacity = '0.3';
+                document.getElementById('mdbGameLayer').style.pointerEvents = 'none';
+                document.getElementById('mdbStartBtn').style.display = 'block';
+                document.getElementById('mdbStartBtn').innerText = "TRY AGAIN";
+                document.getElementById('mdbFeedback').innerText = "FINAL SCORE: " + score;
+                
+                if(score > highscore) {
+                    highscore = score;
+                    document.getElementById('mdbHighScore').innerText = highscore;
+                    document.getElementById('mdbFeedback').innerText = "NEW PERSONAL BEST: " + score;
+                }
+            }
+        })();
+    </script>
+</div>

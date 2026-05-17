@@ -1,0 +1,314 @@
+<div id="mdb-beat-studio-wrap">
+    <div class="mdb-inner">
+        <div class="mdb-header">
+            <h2 class="mdb-title">
+                BEAT STUDIO 
+                <span id="mdbStatus">OFFLINE</span>
+            </h2>
+        </div>
+
+        <button id="mdbInitBtn" onclick="initMDBStudio()">INITIALIZE AUDIO ENGINE</button>
+        
+        <div id="mdbControls" style="display:none;">
+            <div class="mdb-transport">
+                <button id="mdbRec" class="mdb-trans-btn" onclick="window.toggleMDBRecord()">● REC</button>
+                <button id="mdbPlay" class="mdb-trans-btn" onclick="window.toggleMDBPlay()">▶ PLAY</button>
+                <button id="mdbStop" class="mdb-trans-btn" onclick="window.stopMDBAll()">■ STOP</button>
+            </div>
+
+            <span class="mdb-hint">KEYS: 1-4 / Q-R / A-F | CLICK [+] TO LOAD SAMPLES</span>
+
+            <div class="mdb-pad-grid" id="mdbGrid">
+                </div>
+        </div>
+
+        <input type="file" id="mdbFileLoader" style="display:none;" accept="audio/*">
+
+        <div class="mdb-footer">mixindabox</div>
+    </div>
+
+    <style>
+        #mdb-beat-studio-wrap, #mdb-beat-studio-wrap * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        #mdb-beat-studio-wrap {
+            width: 100%;
+            max-width: 600px;
+            margin: 20px auto;
+            background: #000;
+            color: #fff;
+            font-family: 'Space Mono', monospace;
+            border: 2px solid #fff;
+            clear: both;
+            display: block;
+            border-radius: 0;
+        }
+
+        .mdb-inner { padding: 2rem; }
+
+        .mdb-title {
+            text-transform: uppercase;
+            border-bottom: 2px solid #FF0000;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            letter-spacing: 2px;
+        }
+
+        #mdbInitBtn {
+            width: 100%;
+            padding: 20px;
+            background: #FF0000;
+            color: #fff;
+            border: none;
+            font-family: 'Space Mono', monospace;
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+            border-radius: 0;
+        }
+
+        .mdb-transport {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .mdb-trans-btn {
+            flex: 1;
+            padding: 12px;
+            background: #000;
+            color: #fff;
+            border: 2px solid #fff;
+            font-family: 'Space Mono', monospace;
+            cursor: pointer;
+            text-transform: uppercase;
+            font-weight: bold;
+            border-radius: 0;
+        }
+
+        #mdbRec.active { background: #FF0000; border-color: #FF0000; }
+        #mdbPlay.active { background: #fff; color: #000; }
+
+        .mdb-pad-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+        }
+
+        .mdb-pad {
+            aspect-ratio: 1/1;
+            border: 2px solid #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            background: #0a0a0a;
+            position: relative;
+            border-radius: 0;
+        }
+
+        /* Sample Upload Trigger */
+        .mdb-upload-trigger {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            width: 20px;
+            height: 20px;
+            background: #333;
+            color: #fff;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 10;
+        }
+        .mdb-upload-trigger:hover { background: #FF0000; }
+
+        .mdb-pad.hit { background: #FF0000 !important; border-color: #FF0000 !important; }
+        .mdb-pad.pb { background: #fff !important; border-color: #fff !important; color: #000 !important; }
+        .mdb-pad.has-sample { border-color: #FF0000; }
+
+        .mdb-k-lbl { font-weight: bold; font-size: 1.2rem; }
+        .mdb-i-lbl { font-size: 0.5rem; color: #666; text-transform: uppercase; margin-top: 4px; text-align: center; }
+
+        .mdb-hint { font-size: 0.6rem; color: #444; display: block; text-align: center; margin-bottom: 10px; }
+        
+        .mdb-footer {
+            margin-top: 20px;
+            padding-top: 15px;
+            border-top: 1px solid #222;
+            text-align: center;
+            font-weight: bold;
+            letter-spacing: 3px;
+            text-transform: lowercase;
+        }
+
+        @media (max-width: 500px) { .mdb-pad-grid { grid-template-columns: repeat(3, 1fr); } }
+    </style>
+
+    <script>
+        (function() {
+            let audioCtx;
+            let sequence = [], timers = [];
+            let recording = false, playing = false, start = 0, loop = 0;
+            const keys = ['1','2','3','4','Q','W','E','R','A','S','D','F'];
+            const labels = ['Kick', 'Snare', 'Clap', 'Hat C', 'Hat O', 'Tom L', 'Tom H', 'Perc', 'Rim', 'Cymbal', 'Snap', 'Sub'];
+            const pads = {};
+            const customSamples = {}; // To store uploaded AudioBuffers
+            let targetPadForUpload = null;
+
+            // Initialize Audio
+            window.initMDBStudio = function() {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                document.getElementById('mdbInitBtn').style.display = 'none';
+                document.getElementById('mdbControls').style.display = 'block';
+                document.getElementById('mdbStatus').innerText = 'READY';
+                
+                // File Input Listener
+                document.getElementById('mdbFileLoader').addEventListener('change', handleFile);
+            }
+
+            function handleFile(e) {
+                const file = e.target.files[0];
+                if (!file || targetPadForUpload === null) return;
+
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    audioCtx.decodeAudioData(event.target.result, function(buffer) {
+                        customSamples[targetPadForUpload] = buffer;
+                        const padEl = pads[targetPadForUpload];
+                        padEl.classList.add('has-sample');
+                        padEl.querySelector('.mdb-i-lbl').innerText = file.name.substring(0, 10) + "...";
+                        document.getElementById('mdbStatus').innerText = "SAMPLE LOADED";
+                        setTimeout(() => document.getElementById('mdbStatus').innerText = "READY", 2000);
+                    });
+                };
+                reader.readAsArrayBuffer(file);
+            }
+
+            window.triggerUpload = function(e, key) {
+                e.stopPropagation(); // Don't trigger the pad sound
+                targetPadForUpload = key;
+                document.getElementById('mdbFileLoader').click();
+            }
+
+            // --- ENGINE ---
+            function playSound(type, key, offset = 0) {
+                const now = audioCtx.currentTime + offset;
+                
+                // If custom sample exists, play it
+                if (customSamples[key]) {
+                    const source = audioCtx.createBufferSource();
+                    source.buffer = customSamples[key];
+                    source.connect(audioCtx.destination);
+                    source.start(now);
+                    return;
+                }
+
+                // Otherwise, play Synth
+                const gain = audioCtx.createGain();
+                gain.connect(audioCtx.destination);
+                if (type === 'Kick') {
+                    const osc = audioCtx.createOscillator(); osc.connect(gain);
+                    osc.frequency.setValueAtTime(150, now);
+                    osc.frequency.exponentialRampToValueAtTime(0.01, now + 0.5);
+                    gain.gain.setValueAtTime(1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+                    osc.start(now); osc.stop(now + 0.5);
+                } else if (['Snare', 'Clap', 'Snap', 'Hat C', 'Hat O', 'Cymbal', 'Perc'].includes(type)) {
+                    const bufferSize = audioCtx.sampleRate * 0.5;
+                    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                    const data = buffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+                    const noise = audioCtx.createBufferSource();
+                    noise.buffer = buffer;
+                    const filter = audioCtx.createBiquadFilter();
+                    filter.type = 'highpass';
+                    filter.frequency.value = type.includes('Hat') ? 7000 : 1000;
+                    noise.connect(filter).connect(gain);
+                    gain.gain.setValueAtTime(0.5, now);
+                    let decay = type.includes('Hat O') ? 0.4 : 0.08;
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + decay);
+                    noise.start(now); noise.stop(now + decay);
+                } else {
+                    const osc = audioCtx.createOscillator(); osc.connect(gain);
+                    osc.frequency.setValueAtTime(type === 'Sub' ? 60 : 200, now);
+                    gain.gain.setValueAtTime(0.4, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                    osc.start(now); osc.stop(now + 0.3);
+                }
+            }
+
+            function trigger(key, type, isPb = false) {
+                const p = pads[key];
+                const cls = isPb ? 'pb' : 'hit';
+                if(p) { p.classList.add(cls); setTimeout(()=>p.classList.remove(cls), 100); }
+                if(!isPb) {
+                    playSound(type, key);
+                    if(recording) sequence.push({key, type, time: audioCtx.currentTime - start});
+                }
+            }
+
+            window.toggleMDBRecord = function() {
+                window.stopMDBAll(); recording = true; sequence = []; 
+                start = audioCtx.currentTime;
+                document.getElementById('mdbStatus').innerText = "RECORDING";
+                document.getElementById('mdbRec').classList.add('active');
+            }
+
+            window.toggleMDBPlay = function() {
+                if(playing) { window.stopMDBAll(); return; }
+                if(!sequence.length) return;
+                recording = false; playing = true;
+                document.getElementById('mdbRec').classList.remove('active');
+                document.getElementById('mdbPlay').classList.add('active');
+                document.getElementById('mdbStatus').innerText = "PLAYING";
+                loop = sequence[sequence.length-1].time + 0.5;
+                runLoop();
+            }
+
+            function runLoop() {
+                if(!playing) return;
+                sequence.forEach(n => {
+                    playSound(n.type, n.key, n.time);
+                    timers.push(setTimeout(() => { if(playing) trigger(n.key, n.type, true); }, n.time * 1000));
+                });
+                timers.push(setTimeout(runLoop, loop * 1000));
+            }
+
+            window.stopMDBAll = function() {
+                recording = false; playing = false;
+                document.getElementById('mdbRec').classList.remove('active');
+                document.getElementById('mdbPlay').classList.remove('active');
+                document.getElementById('mdbStatus').innerText = sequence.length ? "LOOP READY" : "READY";
+                timers.forEach(clearTimeout); timers = [];
+            }
+
+            const grid = document.getElementById('mdbGrid');
+            keys.forEach((k, i) => {
+                const p = document.createElement('div');
+                p.className = 'mdb-pad';
+                p.innerHTML = `
+                    <div class="mdb-upload-trigger" onclick="window.triggerUpload(event, '${k}')">+</div>
+                    <span class="mdb-k-lbl">${k}</span>
+                    <span class="mdb-i-lbl">${labels[i]}</span>
+                `;
+                p.onmousedown = () => trigger(k, labels[i]);
+                grid.appendChild(p); pads[k] = p;
+            });
+
+            window.addEventListener('keydown', (e) => {
+                if(!audioCtx) return;
+                const k = e.key.toUpperCase();
+                if(keys.includes(k) && !e.repeat) trigger(k, labels[keys.indexOf(k)]);
+            });
+        })();
+    </script>
+</div>

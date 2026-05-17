@@ -1,0 +1,258 @@
+<div id="mdb-dj-pro-wrap">
+    <div class="mdb-inner">
+        <div class="mdb-header">
+            <h2 class="mdb-title">
+                PRO DJ MIXER 
+                <span id="djStatus">OFFLINE</span>
+            </h2>
+        </div>
+
+        <button id="mdbInitDJ" onclick="initMDBDJ()">INITIALIZE PRO ENGINE</button>
+        
+        <div id="mdbDJControls" style="display:none;">
+            <div class="mdb-mixer-unit">
+                <div class="mdb-crossfader-wrap">
+                    <label>CROSSFADER</label>
+                    <input type="range" id="crossfader" min="-1" max="1" step="0.01" value="0" oninput="updateCrossfade(this.value)">
+                </div>
+            </div>
+
+            <div class="mdb-decks-container">
+                <div class="mdb-deck" id="deck-A">
+                    <div class="mdb-deck-label">DECK A</div>
+                    <canvas id="viz-A" class="mdb-viz"></canvas>
+                    
+                    <div class="mdb-eq-strip">
+                        <div class="fader-group">
+                            <label>HI</label>
+                            <input type="range" min="-20" max="10" value="0" oninput="updateEQ('A', 'hi', this.value)">
+                        </div>
+                        <div class="fader-group">
+                            <label>MID</label>
+                            <input type="range" min="-20" max="10" value="0" oninput="updateEQ('A', 'mid', this.value)">
+                        </div>
+                        <div class="fader-group">
+                            <label>LOW</label>
+                            <input type="range" min="-20" max="10" value="0" oninput="updateEQ('A', 'low', this.value)">
+                        </div>
+                    </div>
+
+                    <div class="mdb-fx-row">
+                        <button id="verb-A" class="fx-btn" onclick="toggleFX('A', 'reverb')">REVERB</button>
+                        <button id="delay-A" class="fx-btn" onclick="toggleFX('A', 'delay')">DELAY</button>
+                    </div>
+
+                    <div class="mdb-transport">
+                        <button class="dj-btn" id="play-A" onclick="toggleDeck('A')">PLAY</button>
+                        <button class="dj-btn" onclick="stopDeck('A')">CUE</button>
+                    </div>
+                    
+                    <div class="mdb-controls">
+                        <label>PITCH</label>
+                        <input type="range" min="0.8" max="1.2" step="0.01" value="1" oninput="updatePitch('A', this.value)">
+                    </div>
+                    <input type="file" class="mdb-file-load" onchange="loadTrack(event, 'A')" accept="audio/*">
+                </div>
+
+                <div class="mdb-deck" id="deck-B">
+                    <div class="mdb-deck-label">DECK B</div>
+                    <canvas id="viz-B" class="mdb-viz"></canvas>
+
+                    <div class="mdb-eq-strip">
+                        <div class="fader-group">
+                            <label>HI</label>
+                            <input type="range" min="-20" max="10" value="0" oninput="updateEQ('B', 'hi', this.value)">
+                        </div>
+                        <div class="fader-group">
+                            <label>MID</label>
+                            <input type="range" min="-20" max="10" value="0" oninput="updateEQ('B', 'mid', this.value)">
+                        </div>
+                        <div class="fader-group">
+                            <label>LOW</label>
+                            <input type="range" min="-20" max="10" value="0" oninput="updateEQ('B', 'low', this.value)">
+                        </div>
+                    </div>
+
+                    <div class="mdb-fx-row">
+                        <button id="verb-B" class="fx-btn" onclick="toggleFX('B', 'reverb')">REVERB</button>
+                        <button id="delay-B" class="fx-btn" onclick="toggleFX('B', 'delay')">DELAY</button>
+                    </div>
+
+                    <div class="mdb-transport">
+                        <button class="dj-btn" id="play-B" onclick="toggleDeck('B')">PLAY</button>
+                        <button class="dj-btn" onclick="stopDeck('B')">CUE</button>
+                    </div>
+
+                    <div class="mdb-controls">
+                        <label>PITCH</label>
+                        <input type="range" min="0.8" max="1.2" step="0.01" value="1" oninput="updatePitch('B', this.value)">
+                    </div>
+                    <input type="file" class="mdb-file-load" onchange="loadTrack(event, 'B')" accept="audio/*">
+                </div>
+            </div>
+        </div>
+
+        <div class="mdb-footer">mixindabox</div>
+    </div>
+
+    <style>
+        #mdb-dj-pro-wrap, #mdb-dj-pro-wrap * { box-sizing: border-box; margin: 0; padding: 0; border-radius: 0 !important; }
+        #mdb-dj-pro-wrap {
+            width: 100%; max-width: 950px; margin: 20px auto; background: #000; color: #fff;
+            font-family: 'Space Mono', monospace; border: 2px solid #fff; display: block; clear: both;
+        }
+        .mdb-inner { padding: 2rem; }
+        .mdb-title { text-transform: uppercase; border-bottom: 2px solid #FF0000; padding-bottom: 10px; margin-bottom: 20px; display: flex; justify-content: space-between; letter-spacing: 2px; }
+        
+        #mdbInitDJ { width: 100%; padding: 20px; background: #FF0000; color: #fff; border: none; font-family: 'Space Mono'; font-weight: bold; cursor: pointer; text-transform: uppercase; }
+
+        .mdb-mixer-unit { background: #111; padding: 15px; border: 1px solid #333; margin-bottom: 20px; text-align: center; }
+        #crossfader { width: 50%; accent-color: #FF0000; }
+
+        .mdb-decks-container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .mdb-deck { background: #050505; border: 1px solid #333; padding: 20px; display: flex; flex-direction: column; gap: 15px; }
+        .mdb-deck-label { font-size: 0.8rem; font-weight: bold; color: #FF0000; border-left: 3px solid #FF0000; padding-left: 10px; }
+        
+        .mdb-viz { width: 100%; height: 60px; background: #000; border: 1px solid #222; }
+
+        /* EQ STRIP */
+        .mdb-eq-strip { display: flex; justify-content: space-around; background: #111; padding: 10px; border: 1px solid #222; }
+        .fader-group { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+        .fader-group label { font-size: 0.6rem; color: #888; }
+        .fader-group input[type="range"] { writing-mode: bt-lr; -webkit-appearance: slider-vertical; width: 8px; height: 80px; accent-color: #FF0000; }
+
+        /* FX ROW */
+        .mdb-fx-row { display: flex; gap: 10px; }
+        .fx-btn { flex: 1; padding: 8px; background: #000; color: #fff; border: 1px solid #444; font-family: 'Space Mono'; font-size: 0.7rem; cursor: pointer; }
+        .fx-btn.active { background: #FF0000; border-color: #FF0000; }
+
+        .mdb-transport { display: flex; gap: 10px; }
+        .dj-btn { flex: 1; padding: 12px; background: #000; color: #fff; border: 2px solid #fff; font-family: 'Space Mono'; font-weight: bold; cursor: pointer; }
+        .dj-btn:active { background: #FF0000; }
+
+        .mdb-controls label { font-size: 0.6rem; color: #666; display: block; }
+        .mdb-controls input[type="range"] { width: 100%; accent-color: #FF0000; }
+        .mdb-file-load { font-size: 0.6rem; color: #444; width: 100%; }
+        
+        .mdb-footer { margin-top: 20px; padding-top: 15px; border-top: 1px solid #222; text-align: center; font-weight: bold; letter-spacing: 3px; }
+
+        @media (max-width: 768px) { .mdb-decks-container { grid-template-columns: 1fr; } }
+    </style>
+
+    <script>
+        (function() {
+            let audioCtx;
+            let decks = {
+                A: { buffer: null, source: null, gain: null, playing: false, analyzer: null, rate: 1, eq: {}, fx: {rev: null, del: null}, activeFX: {reverb: false, delay: false} },
+                B: { buffer: null, source: null, gain: null, playing: false, analyzer: null, rate: 1, eq: {}, fx: {rev: null, del: null}, activeFX: {reverb: false, delay: false} }
+            };
+
+            window.initMDBDJ = function() {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                document.getElementById('mdbInitDJ').style.display = 'none';
+                document.getElementById('mdbDJControls').style.display = 'block';
+                document.getElementById('djStatus').innerText = 'READY';
+
+                ['A', 'B'].forEach(id => {
+                    decks[id].gain = audioCtx.createGain();
+                    decks[id].analyzer = audioCtx.createAnalyser();
+                    
+                    // EQ Setup
+                    const low = audioCtx.createBiquadFilter(); low.type = 'lowshelf'; low.frequency.value = 320;
+                    const mid = audioCtx.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 1000; mid.Q.value = 1;
+                    const hi = audioCtx.createBiquadFilter(); hi.type = 'highshelf'; hi.frequency.value = 3200;
+                    decks[id].eq = { low, mid, hi };
+
+                    // FX Setup (Delay)
+                    const del = audioCtx.createDelay(); del.delayTime.value = 0.3;
+                    const delGain = audioCtx.createGain(); delGain.gain.value = 0.4;
+                    del.connect(delGain).connect(del);
+                    decks[id].fx.del = { node: del, gain: delGain };
+
+                    // Connect EQ Chain
+                    low.connect(mid).connect(hi).connect(decks[id].gain).connect(audioCtx.destination);
+                    drawViz(id);
+                });
+            }
+
+            window.loadTrack = function(e, id) {
+                const file = e.target.files[0];
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    audioCtx.decodeAudioData(event.target.result, function(buffer) {
+                        decks[id].buffer = buffer;
+                        document.getElementById('djStatus').innerText = "LOADED " + id;
+                    });
+                };
+                reader.readAsArrayBuffer(file);
+            }
+
+            window.updateEQ = function(id, band, val) {
+                decks[id].eq[band].gain.setValueAtTime(val, audioCtx.currentTime);
+            }
+
+            window.toggleFX = function(id, type) {
+                decks[id].activeFX[type] = !decks[id].activeFX[type];
+                document.getElementById(type === 'reverb' ? 'verb-' + id : 'delay-' + id).classList.toggle('active');
+            }
+
+            window.toggleDeck = function(id) {
+                if (decks[id].playing) {
+                    decks[id].source.stop();
+                    decks[id].playing = false;
+                    document.getElementById('play-' + id).innerText = "PLAY";
+                } else {
+                    if (!decks[id].buffer) return;
+                    decks[id].source = audioCtx.createBufferSource();
+                    decks[id].source.buffer = decks[id].buffer;
+                    decks[id].source.playbackRate.value = decks[id].rate;
+                    
+                    let lastNode = decks[id].source;
+                    
+                    // Apply Delay FX if active
+                    if(decks[id].activeFX.delay) {
+                        lastNode.connect(decks[id].fx.del.node);
+                    }
+                    
+                    lastNode.connect(decks[id].eq.low).connect(decks[id].analyzer);
+                    decks[id].source.start(0);
+                    decks[id].playing = true;
+                    document.getElementById('play-' + id).innerText = "PAUSE";
+                }
+            }
+
+            window.stopDeck = function(id) { if(decks[id].source) { decks[id].source.stop(); decks[id].playing = false; document.getElementById('play-' + id).innerText = "PLAY"; } }
+
+            window.updatePitch = function(id, val) {
+                decks[id].rate = val;
+                if (decks[id].source) decks[id].source.playbackRate.setValueAtTime(val, audioCtx.currentTime);
+            }
+
+            window.updateCrossfade = function(val) {
+                let v = parseFloat(val);
+                decks.A.gain.gain.value = 1 - Math.max(0, v);
+                decks.B.gain.gain.value = 1 + Math.min(0, v);
+            }
+
+            function drawViz(id) {
+                const canvas = document.getElementById('viz-' + id);
+                const ctx = canvas.getContext('2d');
+                const bufferLength = decks[id].analyzer.frequencyBinCount;
+                const dataArray = new Uint8Array(bufferLength);
+                function render() {
+                    requestAnimationFrame(render);
+                    decks[id].analyzer.getByteFrequencyData(dataArray);
+                    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    let x = 0; let barWidth = (canvas.width / bufferLength) * 2;
+                    for(let i = 0; i < bufferLength; i++) {
+                        let h = dataArray[i] / 4;
+                        ctx.fillStyle = i % 2 === 0 ? '#FF0000' : '#FFF';
+                        ctx.fillRect(x, canvas.height - h, barWidth, h);
+                        x += barWidth + 1;
+                    }
+                }
+                render();
+            }
+        })();
+    </script>
+</div>

@@ -1,0 +1,283 @@
+<div id="mdb-stem-player-wrap">
+    <div class="mdb-inner">
+        <div class="mdb-header">
+            <h2 class="mdb-title">
+                STEM MIXER v2.0
+                <span id="mdb-mixerStatus">OFFLINE</span>
+            </h2>
+        </div>
+
+        <button id="mdbInitMixer">INITIALIZE MIXER ENGINE</button>
+        
+        <div id="mdbMixerControls" style="display:none;">
+            <div class="mdb-transport">
+                <button id="mdb-mPlay" class="m-btn">▶ PLAY MIX</button>
+                <button id="mdb-mStop" class="m-btn">■ STOP</button>
+            </div>
+
+            <div class="mdb-stem-grid">
+                <!-- VOCALS -->
+                <div class="mdb-stem-card" data-part="vocals">
+                    <div class="card-top">
+                        <span class="m-lbl">VOCALS</span>
+                        <button class="m-mute-btn" data-action="mute">ACTIVE</button>
+                    </div>
+                    <input type="range" class="m-fader" min="0" max="1" step="0.01" value="1" data-action="volume">
+                    <input type="file" accept="audio/*" data-action="load">
+                </div>
+                
+                <!-- DRUMS -->
+                <div class="mdb-stem-card" data-part="drums">
+                    <div class="card-top">
+                        <span class="m-lbl">DRUMS</span>
+                        <button class="m-mute-btn" data-action="mute">ACTIVE</button>
+                    </div>
+                    <input type="range" class="m-fader" min="0" max="1" step="0.01" value="1" data-action="volume">
+                    <input type="file" accept="audio/*" data-action="load">
+                </div>
+                
+                <!-- BASS -->
+                <div class="mdb-stem-card" data-part="bass">
+                    <div class="card-top">
+                        <span class="m-lbl">BASS</span>
+                        <button class="m-mute-btn" data-action="mute">ACTIVE</button>
+                    </div>
+                    <input type="range" class="m-fader" min="0" max="1" step="0.01" value="1" data-action="volume">
+                    <input type="file" accept="audio/*" data-action="load">
+                </div>
+                
+                <!-- INST -->
+                <div class="mdb-stem-card" data-part="inst">
+                    <div class="card-top">
+                        <span class="m-lbl">INST</span>
+                        <button class="m-mute-btn" data-action="mute">ACTIVE</button>
+                    </div>
+                    <input type="range" class="m-fader" min="0" max="1" step="0.01" value="1" data-action="volume">
+                    <input type="file" accept="audio/*" data-action="load">
+                </div>
+            </div>
+        </div>
+
+        <div class="mdb-footer">mixindabox</div>
+    </div>
+
+    <style>
+        /* Scoped CSS Reset & Styles */
+        #mdb-stem-player-wrap {
+            box-sizing: border-box;
+            width: 100%;
+            max-width: 650px;
+            margin: 20px auto;
+            background: #000;
+            color: #fff;
+            font-family: 'Space Mono', monospace;
+            border: 2px solid #fff;
+            display: block;
+        }
+        #mdb-stem-player-wrap * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        #mdb-stem-player-wrap .mdb-inner { padding: 2rem; }
+        #mdb-stem-player-wrap .mdb-title {
+            text-transform: uppercase;
+            border-bottom: 2px solid #FF0000;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            letter-spacing: 2px;
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+        #mdb-stem-player-wrap #mdbInitMixer {
+            width: 100%;
+            padding: 20px;
+            background: #FF0000;
+            color: #fff;
+            border: none;
+            font-family: 'Space Mono', monospace;
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+        #mdb-stem-player-wrap .mdb-transport { display: flex; gap: 10px; margin-bottom: 20px; }
+        #mdb-stem-player-wrap .m-btn {
+            flex: 1;
+            padding: 15px;
+            background: #000;
+            color: #fff;
+            border: 2px solid #fff;
+            font-family: 'Space Mono', monospace;
+            cursor: pointer;
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+        #mdb-stem-player-wrap .m-btn:hover { background: #111; border-color: #FF0000; color: #FF0000; }
+        
+        #mdb-stem-player-wrap .mdb-stem-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        #mdb-stem-player-wrap .mdb-stem-card {
+            background: #111; border: 1px solid #333; padding: 15px; display: flex; flex-direction: column; gap: 10px;
+        }
+        #mdb-stem-player-wrap .card-top { display: flex; justify-content: space-between; align-items: center; }
+        
+        #mdb-stem-player-wrap .m-lbl { font-size: 0.7rem; color: #FF0000; font-weight: bold; }
+        #mdb-stem-player-wrap .m-mute-btn {
+            background: #FF0000; color: #fff; border: none; padding: 4px 8px; font-size: 0.7rem;
+            font-family: 'Space Mono'; font-weight: bold; cursor: pointer; text-transform: uppercase;
+        }
+        #mdb-stem-player-wrap .m-mute-btn.muted { background: #333; color: #666; }
+
+        /* Custom Fader Styling */
+        #mdb-stem-player-wrap .m-fader {
+            -webkit-appearance: none; width: 100%; height: 4px; background: #333; outline: none; margin: 10px 0;
+        }
+        #mdb-stem-player-wrap .m-fader::-webkit-slider-thumb {
+            -webkit-appearance: none; appearance: none; width: 15px; height: 15px; background: #FF0000; cursor: pointer; border: none; border-radius: 0;
+        }
+        #mdb-stem-player-wrap .m-fader::-moz-range-thumb {
+            width: 15px; height: 15px; background: #FF0000; cursor: pointer; border: none; border-radius: 0;
+        }
+
+        #mdb-stem-player-wrap input[type="file"] { font-size: 0.6rem; color: #666; width: 100%; }
+        #mdb-stem-player-wrap .mdb-footer {
+            margin-top: 20px; padding-top: 15px; border-top: 1px solid #222; text-align: center; font-weight: bold; letter-spacing: 3px; text-transform: lowercase;
+        }
+    </style>
+
+    <script>
+        (function() {
+            // State
+            let audioCtx;
+            let stems = { vocals: null, drums: null, bass: null, inst: null };
+            let gainNodes = { vocals: null, drums: null, bass: null, inst: null };
+            let isPlaying = false;
+            let currentVolumes = { vocals: 1, drums: 1, bass: 1, inst: 1 };
+            
+            // Elements
+            const container = document.getElementById('mdb-stem-player-wrap');
+            const initBtn = container.querySelector('#mdbInitMixer');
+            const statusLabel = container.querySelector('#mdb-mixerStatus');
+            const controlsDiv = container.querySelector('#mdbMixerControls');
+            const playBtn = container.querySelector('#mdb-mPlay');
+            const stopBtn = container.querySelector('#mdb-mStop');
+
+            // Initialize Mixer
+            initBtn.addEventListener('click', function() {
+                try {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    
+                    // Setup Gain Nodes
+                    for (let part in gainNodes) {
+                        gainNodes[part] = audioCtx.createGain();
+                        gainNodes[part].connect(audioCtx.destination);
+                    }
+
+                    initBtn.style.display = 'none';
+                    controlsDiv.style.display = 'block';
+                    statusLabel.innerText = 'READY';
+                } catch (e) {
+                    alert('Web Audio API not supported in this browser.');
+                }
+            });
+
+            // Transport Controls
+            playBtn.addEventListener('click', function() {
+                if (isPlaying) { 
+                    stopPlayback(); 
+                } else { 
+                    startPlayback(); 
+                }
+            });
+
+            stopBtn.addEventListener('click', stopPlayback);
+
+            function startPlayback() {
+                if(!audioCtx) return;
+                
+                // Stop previous if any
+                if(isPlaying) stopPlayback();
+
+                isPlaying = true;
+                
+                for (let part in stems) {
+                    if (stems[part]) {
+                        const source = audioCtx.createBufferSource();
+                        source.buffer = stems[part];
+                        source.connect(gainNodes[part]);
+                        source.start(0);
+                        stems[part].activeSource = source;
+                    }
+                }
+                playBtn.innerText = "PAUSE / STOP";
+            }
+
+            function stopPlayback() {
+                isPlaying = false;
+                for (let part in stems) {
+                    if (stems[part] && stems[part].activeSource) {
+                        try { stems[part].activeSource.stop(); } catch(e){}
+                        stems[part].activeSource = null;
+                    }
+                }
+                playBtn.innerText = "▶ PLAY MIX";
+            }
+
+            // Stem Controls (Event Delegation)
+            const stemCards = container.querySelectorAll('.mdb-stem-card');
+            
+            stemCards.forEach(card => {
+                const part = card.getAttribute('data-part');
+                const loadInput = card.querySelector('[data-action="load"]');
+                const volumeInput = card.querySelector('[data-action="volume"]');
+                const muteBtn = card.querySelector('[data-action="mute"]');
+
+                // Load File
+                loadInput.addEventListener('change', function(e) {
+                    if(!audioCtx) return;
+                    const file = e.target.files[0];
+                    if(!file) return;
+
+                    const reader = new FileReader();
+                    reader.onload = function(event) {
+                        audioCtx.decodeAudioData(event.target.result, function(buffer) {
+                            stems[part] = buffer;
+                            statusLabel.innerText = part.toUpperCase() + " LOADED";
+                        }, function(e) {
+                            console.error("Error decoding audio data " + e.err);
+                        });
+                    };
+                    reader.readAsArrayBuffer(file);
+                });
+
+                // Volume Fader
+                volumeInput.addEventListener('input', function(e) {
+                    const val = parseFloat(e.target.value);
+                    currentVolumes[part] = val;
+                    if (!muteBtn.classList.contains('muted') && gainNodes[part]) {
+                        gainNodes[part].gain.setValueAtTime(val, audioCtx.currentTime);
+                    }
+                });
+
+                // Mute Toggle
+                muteBtn.addEventListener('click', function() {
+                    if(!gainNodes[part]) return;
+                    
+                    if (muteBtn.classList.contains('muted')) {
+                        // UNMUTE
+                        gainNodes[part].gain.setValueAtTime(currentVolumes[part], audioCtx.currentTime);
+                        muteBtn.innerText = "ACTIVE";
+                        muteBtn.classList.remove('muted');
+                    } else {
+                        // MUTE
+                        gainNodes[part].gain.setValueAtTime(0, audioCtx.currentTime);
+                        muteBtn.innerText = "MUTED";
+                        muteBtn.classList.add('muted');
+                    }
+                });
+            });
+
+        })();
+    </script>
+</div>

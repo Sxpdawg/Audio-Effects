@@ -1,0 +1,231 @@
+<div id="mdb-ear-trainer-wrap">
+    <div class="mdb-inner">
+        <div class="mdb-header">
+            <h2 class="mdb-title">
+                PRO EAR TRAINER
+                <span id="mdbTrainerStatus">OFFLINE</span>
+            </h2>
+        </div>
+
+        <button id="mdbInitTrainer" onclick="initMDBTrainer()">INITIALIZE AUDIO ENGINE</button>
+        
+        <div id="mdbTrainerUI" style="display:none;">
+            <div class="mdb-toolbar">
+                <div class="mdb-control-group">
+                    <label>TRAINING MODE</label>
+                    <select id="mdbMode" class="mdb-select" onchange="resetGame()">
+                        <option value="intervals">INTERVALS</option>
+                        <option value="chords">CHORDS</option>
+                        <option value="scales">SCALES</option>
+                    </select>
+                </div>
+                <div class="mdb-control-group">
+                    <label>WAVEFORM</label>
+                    <select id="mdbWave" class="mdb-select">
+                        <option value="sine">SINE (CLEAN)</option>
+                        <option value="triangle">TRIANGLE (SOFT)</option>
+                        <option value="square">SQUARE (PROCESSED)</option>
+                        <option value="sawtooth">SAW (BRIGHT)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="mdb-display-box">
+                <div id="mdbFeedback" class="mdb-feedback-text">READY?</div>
+                <div class="mdb-score">SCORE: <span id="mdbScore">0</span></div>
+            </div>
+
+            <div class="mdb-action-row">
+                <button class="mdb-action-btn" onclick="generateChallenge()">NEW QUESTION</button>
+                <button class="mdb-action-btn grey" onclick="replayChallenge()">REPLAY SOUND</button>
+            </div>
+
+            <hr class="mdb-divider">
+
+            <div class="mdb-section-label">SELECT YOUR ANSWER</div>
+            <div id="mdbAnswerGrid" class="mdb-answer-grid">
+                </div>
+        </div>
+
+        <div class="mdb-footer">mixindabox</div>
+    </div>
+
+    <style>
+        #mdb-ear-trainer-wrap, #mdb-ear-trainer-wrap * {
+            box-sizing: border-box; margin: 0; padding: 0; border-radius: 0 !important;
+        }
+
+        #mdb-ear-trainer-wrap {
+            width: 100%; max-width: 700px; margin: 20px auto; background: #000000;
+            color: #FFFFFF; font-family: 'Space Mono', monospace; border: 2px solid #FFFFFF;
+            display: block; clear: both;
+        }
+
+        .mdb-inner { padding: 2rem; }
+
+        .mdb-title {
+            text-transform: uppercase; border-bottom: 2px solid #FF0000;
+            padding-bottom: 10px; margin-bottom: 20px; display: flex;
+            justify-content: space-between; letter-spacing: 2px; font-size: 1.1rem;
+        }
+
+        #mdbInitTrainer {
+            width: 100%; padding: 25px; background: #FF0000; color: #FFFFFF;
+            border: none; font-family: 'Space Mono'; font-weight: bold;
+            cursor: pointer; text-transform: uppercase; letter-spacing: 2px;
+        }
+
+        /* TOOLBAR */
+        .mdb-toolbar { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+        .mdb-control-group label { display: block; font-size: 0.6rem; color: #666; margin-bottom: 5px; letter-spacing: 1px; }
+        .mdb-select {
+            width: 100%; background: #000; color: #FFF; border: 1px solid #444;
+            padding: 10px; font-family: 'Space Mono'; font-size: 0.8rem; outline: none;
+        }
+
+        /* DISPLAY */
+        .mdb-display-box {
+            background: #111; border: 1px solid #222; padding: 30px;
+            text-align: center; margin-bottom: 15px; position: relative;
+        }
+        .mdb-feedback-text { font-size: 1.5rem; font-weight: bold; text-transform: uppercase; letter-spacing: 3px; }
+        .mdb-score { position: absolute; top: 10px; right: 15px; font-size: 0.7rem; color: #FF0000; }
+
+        .mdb-action-row { display: flex; gap: 10px; margin-bottom: 25px; }
+        .mdb-action-btn {
+            flex: 1; padding: 15px; background: #FF0000; color: #FFF; border: none;
+            font-family: 'Space Mono'; font-weight: bold; cursor: pointer; text-transform: uppercase;
+        }
+        .mdb-action-btn.grey { background: #333; }
+
+        .mdb-divider { border: 0; border-top: 1px solid #222; margin: 20px 0; }
+        .mdb-section-label { font-size: 0.6rem; color: #666; letter-spacing: 2px; margin-bottom: 15px; text-transform: uppercase; }
+
+        /* ANSWER GRID */
+        .mdb-answer-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .mdb-answer-btn {
+            padding: 15px 5px; background: #000; color: #FFF; border: 1px solid #333;
+            font-family: 'Space Mono'; font-size: 0.75rem; cursor: pointer; transition: 0.1s;
+        }
+        .mdb-answer-btn:hover { border-color: #FF0000; }
+        .mdb-answer-btn.correct { background: #00FF00 !important; color: #000 !important; border-color: #00FF00 !important; }
+        .mdb-answer-btn.wrong { background: #FF0000 !important; color: #FFF !important; border-color: #FF0000 !important; }
+
+        .mdb-footer {
+            margin-top: 30px; padding-top: 15px; border-top: 1px solid #222;
+            text-align: center; font-weight: bold; letter-spacing: 4px;
+            text-transform: lowercase; font-size: 1rem;
+        }
+
+        @media (max-width: 500px) { .mdb-answer-grid { grid-template-columns: 1fr 1fr; } }
+    </style>
+
+    <script>
+        (function() {
+            let audioCtx, score = 0, currentAnswer = "", currentMode = "intervals";
+            let lastChallengeData = [];
+
+            const data = {
+                intervals: [
+                    { n: "Minor 2nd", i: [0, 1] }, { n: "Major 2nd", i: [0, 2] },
+                    { n: "Minor 3rd", i: [0, 3] }, { n: "Major 3rd", i: [0, 4] },
+                    { n: "Perfect 4th", i: [0, 5] }, { n: "Tritone", i: [0, 6] },
+                    { n: "Perfect 5th", i: [0, 7] }, { n: "Minor 6th", i: [0, 8] },
+                    { n: "Major 6th", i: [0, 9] }, { n: "Minor 7th", i: [0, 10] },
+                    { n: "Major 7th", i: [0, 11] }, { n: "Octave", i: [0, 12] }
+                ],
+                chords: [
+                    { n: "Major Triad", i: [0, 4, 7] }, { n: "Minor Triad", i: [0, 3, 7] },
+                    { n: "Diminished", i: [0, 3, 6] }, { n: "Augmented", i: [0, 4, 8] },
+                    { n: "Major 7th", i: [0, 4, 7, 11] }, { n: "Dominant 7th", i: [0, 4, 7, 10] }
+                ],
+                scales: [
+                    { n: "Major Scale", i: [0, 2, 4, 5, 7, 9, 11, 12] },
+                    { n: "Minor Scale", i: [0, 2, 3, 5, 7, 8, 10, 12] },
+                    { n: "Pentatonic Major", i: [0, 2, 4, 7, 9, 12] },
+                    { n: "Pentatonic Minor", i: [0, 3, 5, 7, 10, 12] }
+                ]
+            };
+
+            window.initMDBTrainer = function() {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                document.getElementById('mdbInitTrainer').style.display = 'none';
+                document.getElementById('mdbTrainerUI').style.display = 'block';
+                document.getElementById('mdbTrainerStatus').innerText = 'ACTIVE';
+                resetGame();
+            };
+
+            window.resetGame = function() {
+                currentMode = document.getElementById('mdbMode').value;
+                const grid = document.getElementById('mdbAnswerGrid');
+                grid.innerHTML = '';
+                
+                data[currentMode].forEach(item => {
+                    const btn = document.createElement('button');
+                    btn.className = 'mdb-answer-btn';
+                    btn.innerText = item.n;
+                    btn.onclick = () => checkAnswer(item.n, btn);
+                    grid.appendChild(btn);
+                });
+                document.getElementById('mdbFeedback').innerText = "CHOOSE MODE";
+            };
+
+            window.generateChallenge = function() {
+                const modeData = data[currentMode];
+                const randomItem = modeData[Math.floor(Math.random() * modeData.length)];
+                currentAnswer = randomItem.n;
+                
+                const rootFreq = 220 * Math.pow(2, Math.floor(Math.random() * 12) / 12);
+                lastChallengeData = randomItem.i.map(interval => rootFreq * Math.pow(2, interval / 12));
+                
+                document.getElementById('mdbFeedback').innerText = "LISTENING...";
+                document.getElementById('mdbFeedback').style.color = "#FFF";
+                
+                // Reset button colors
+                document.querySelectorAll('.mdb-answer-btn').forEach(b => b.className = 'mdb-answer-btn');
+                
+                playSounds(lastChallengeData);
+            };
+
+            window.replayChallenge = function() {
+                if (lastChallengeData.length > 0) playSounds(lastChallengeData);
+            };
+
+            function playSounds(frequencies) {
+                const wave = document.getElementById('mdbWave').value;
+                frequencies.forEach((f, i) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = wave;
+                    osc.frequency.setValueAtTime(f, audioCtx.currentTime + (i * 0.5));
+                    
+                    gain.gain.setValueAtTime(0, audioCtx.currentTime + (i * 0.5));
+                    gain.gain.linearRampToValueAtTime(0.2, audioCtx.currentTime + (i * 0.5) + 0.05);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (i * 0.5) + 0.45);
+                    
+                    osc.connect(gain).connect(audioCtx.destination);
+                    osc.start(audioCtx.currentTime + (i * 0.5));
+                    osc.stop(audioCtx.currentTime + (i * 0.5) + 0.5);
+                });
+            }
+
+            function checkAnswer(name, btn) {
+                if (currentAnswer === "") return;
+                
+                if (name === currentAnswer) {
+                    btn.classList.add('correct');
+                    document.getElementById('mdbFeedback').innerText = "CORRECT!";
+                    document.getElementById('mdbFeedback').style.color = "#00FF00";
+                    score++;
+                } else {
+                    btn.classList.add('wrong');
+                    document.getElementById('mdbFeedback').innerText = "WRONG";
+                    document.getElementById('mdbFeedback').style.color = "#FF0000";
+                    score = Math.max(0, score - 1);
+                }
+                document.getElementById('mdbScore').innerText = score;
+                currentAnswer = ""; // Prevent double-clicking
+            }
+        })();
+    </script>
+</div>

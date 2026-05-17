@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        /* Core Branding */
+        body {
+            background-color: #000000;
+            color: #FFFFFF;
+            font-family: 'Space Mono', monospace;
+            padding: 20px;
+        }
+
+        .split-container {
+            max-width: 600px;
+            margin: 0 auto;
+            border: 2px solid #FFFFFF;
+            padding: 2rem;
+        }
+
+        h2 {
+            text-transform: uppercase;
+            border-bottom: 2px solid #FF0000;
+            padding-bottom: 10px;
+            margin-top: 0;
+        }
+
+        .collaborator-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 1rem;
+            align-items: center;
+        }
+
+        input {
+            background: #111;
+            border: 1px solid #FFFFFF;
+            color: #FFFFFF;
+            font-family: 'Space Mono', monospace;
+            padding: 10px;
+            border-radius: 0; /* Forced 0rem radius */
+        }
+
+        input.name-input { flex: 2; }
+        input.percent-input { flex: 1; text-align: right; }
+
+        .btn {
+            background-color: #FF0000;
+            color: #FFFFFF;
+            border: none;
+            padding: 10px 20px;
+            cursor: pointer;
+            font-family: 'Space Mono', monospace;
+            text-transform: uppercase;
+            font-weight: bold;
+            border-radius: 0; /* Forced 0rem radius */
+            transition: opacity 0.2s;
+        }
+
+        .btn:hover { opacity: 0.8; }
+
+        .btn-remove {
+            background: transparent;
+            color: #FF0000;
+            border: 1px solid #FF0000;
+            padding: 5px 10px;
+        }
+
+        .status-bar {
+            margin-top: 2rem;
+            padding: 1rem;
+            border: 1px solid #FFFFFF;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .total-display {
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+
+        .warning { color: #FF0000; }
+        .valid { color: #00FF00; }
+
+        .footer-tag {
+            margin-top: 20px;
+            font-size: 0.8rem;
+            text-align: right;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+
+<div class="split-container">
+    <h2>Royalty Split Sheet</h2>
+    <div id="collaborator-list">
+        </div>
+
+    <button class="btn" onclick="addRow()">+ Add Collaborator</button>
+
+    <div class="status-bar">
+        <span>TOTAL PERCENTAGE:</span>
+        <span id="total-percent" class="total-display">0%</span>
+    </div>
+    <div id="validation-msg" class="warning" style="margin-top: 10px; font-size: 0.9rem;">
+        Total must equal 100%
+    </div>
+
+    <div class="footer-tag">mixindabox</div>
+</div>
+
+<script>
+    const list = document.getElementById('collaborator-list');
+    const totalDisplay = document.getElementById('total-percent');
+    const validationMsg = document.getElementById('validation-msg');
+
+    function addRow() {
+        const row = document.createElement('div');
+        row.className = 'collaborator-row';
+        row.innerHTML = `
+            <input type="text" placeholder="Name/Role" class="name-input">
+            <input type="number" placeholder="%" class="percent-input" oninput="calculateTotal()" min="0" max="100">
+            <button class="btn-remove" onclick="this.parentElement.remove(); calculateTotal();">X</button>
+        `;
+        list.appendChild(row);
+    }
+
+    function calculateTotal() {
+        const inputs = document.querySelectorAll('.percent-input');
+        let total = 0;
+        inputs.forEach(input => {
+            total += Number(input.value) || 0;
+        });
+
+        totalDisplay.innerText = total + '%';
+
+        if (total === 100) {
+            totalDisplay.classList.remove('warning');
+            totalDisplay.classList.add('valid');
+            validationMsg.innerText = "READY FOR EXPORT";
+            validationMsg.style.color = "#00FF00";
+        } else {
+            totalDisplay.classList.add('warning');
+            totalDisplay.classList.remove('valid');
+            validationMsg.innerText = "Total must equal 100% (Current: " + total + "%)";
+            validationMsg.style.color = "#FF0000";
+        }
+    }
+
+    // Initialize with two rows
+    addRow();
+    addRow();
+</script>
+
+</body>
+</html>

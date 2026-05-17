@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>mixindabox - DAW Studio</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #080808;
+            --surface1: #111;
+            --surface2: #1a1a1a;
+            --text: #e0e0e0;
+            --accent: #FF0000;
+            --border: 1px solid #282828;
+            --fader-track: #333;
+            --fader-thumb: var(--accent);
+        }
+
+        #mdb-daw-root {
+            font-family: 'Space Mono', monospace;
+            background-color: var(--bg);
+            color: var(--text);
+            padding: 20px;
+            width: 100%;
+            max-width: 1600px;
+            margin: 0 auto;
+            box-sizing: border-box;
+        }
+
+        #mdb-daw-root * { box-sizing: border-box; user-select: none; }
+
+        header {
+            text-align: center;
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid var(--accent);
+        }
+        header h1 { margin: 0; font-size: 1.5rem; }
+        header .status { font-size: 0.8rem; color: #888; }
+
+        .btn-init {
+            width: 100%; padding: 15px; background: var(--accent); color: white;
+            border: none; font-family: inherit; font-size: 1rem; font-weight: bold; cursor: pointer;
+            margin-bottom: 20px;
+        }
+        .btn-init:hover { background: #fff; color: #000; }
+
+        .main-daw-container {
+            display: flex;
+            gap: 5px;
+            width: 100%;
+            overflow-x: auto;
+            padding-bottom: 15px;
+        }
+
+        /* Full vertical track column */
+        .daw-track-column {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            min-width: 120px;
+            flex: 1;
+        }
+
+        /* Clips Area */
+        .clip-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        
+        .clip-slot { 
+            background: var(--surface1); border: var(--border);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.6rem; height: 50px;
+            cursor: pointer; transition: background 0.1s; 
+        }
+        .clip-slot:hover { background: var(--surface2); border-color: var(--accent); }
+        .clip-slot.loaded { color: var(--accent); }
+        .clip-slot.playing { background: var(--accent); color: white; }
+
+        /* Mixer Area */
+        .mixer-strip {
+            background: var(--surface2);
+            border: var(--border);
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .track-name { 
+            font-size: 0.7rem; font-weight: bold; color: var(--text); 
+            margin-bottom: 15px; border-bottom: 1px solid #333;
+            width:100%; text-align:center; padding-bottom:5px;
+        }
+
+        .pan-knob { -webkit-appearance: none; width: 40px; height: 40px; border-radius: 50%; background: #444; border: 2px solid var(--surface1); cursor: pointer; margin: 5px 0; }
+        .pan-knob::-webkit-slider-thumb { -webkit-appearance: none; height: 15px; width: 4px; background: var(--accent); }
+
+        .mute-solo-group { display:flex; gap: 5px; width: 100%; margin: 10px 0; }
+        .btn-mute, .btn-solo {
+            flex: 1; border: 1px solid #444; background: var(--surface1);
+            color: #888; font-family: inherit; font-size: 0.7rem; padding: 5px 0; cursor: pointer;
+        }
+        .btn-mute.active { background: #ffaa00; color: #000; }
+        .btn-solo.active { background: #00aaff; color: #000; }
+        
+        .fader-section {
+            display: flex;
+            align-items: center;
+            height: 220px;
+            margin-top: 10px;
+        }
+        .fader { -webkit-appearance: none; width: 200px; height: 5px; background: var(--fader-track); transform: rotate(-90deg); }
+        .fader::-webkit-slider-thumb { -webkit-appearance: none; height: 25px; width: 12px; background: var(--fader-thumb); }
+        
+        .meter-container { width: 10px; height: 200px; background: #000; border: 1px solid #333; position: relative; overflow: hidden; }
+        .meter-level { position: absolute; bottom: 0; width: 100%; background: linear-gradient(to top, #ff0000, #ffff00, #00ff00); }
+
+        /* Scene Launch Area */
+        .scene-launch-area {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            min-width: 80px;
+        }
+        .scene-launch-btn {
+            background: #222; border: var(--border);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.8rem; height: 50px; cursor: pointer;
+        }
+        .scene-launch-btn:hover { background: #444; }
+
+    </style>
+</head>
+<body>
+
+<div id="mdb-daw-root">
+    <header>
+        <h1>DAW STUDIO</h1>
+        <div class="status" id="engine-status">STATUS: STANDBY</div>
+    </header>
+
+    <button id="start-btn" class="btn-init">INITIALIZE DAW ENGINE</button>
+
+    <div class="main-daw-container" id="main-container">
+        <!-- Scene Launchers will be pre-pended here by JS -->
+        <!-- Track Columns will be generated here by JS -->
+    </div>
+</div>
+
+<script>
+    const NUM_TRACKS = 8;
+    const NUM_SCENES = 8;
+    let audioCtx, masterOut;
+    let tracks = [];
+    let activeScene = -1;
+    let meterId = null;
+
+    const mainContainer = document.getElementById('main-container');
+
+    function setupUI() {
+        // Create Scene Launch Column
+        const sceneLaunchCol = document.createElement('div');
+        sceneLaunchCol.className = 'scene-launch-area';
+        const sceneHeader = document.createElement('div');
+        sceneHeader.style.height = '145px'; // Spacer to align with knobs
+        sceneHeader.innerText = "SCENE";
+        sceneHeader.style.textAlign = 'center';
+        sceneHeader.style.writingMode = 'vertical-rl';
+        sceneHeader.style.transform = 'rotate(180deg)';
+        sceneLaunchCol.appendChild(sceneHeader);
+        for (let i = 0; i < NUM_SCENES; i++) {
+            const sceneBtn = document.createElement('div');
+            sceneBtn.className = 'scene-launch-btn';
+            sceneBtn.innerText = `▶`;
+            sceneBtn.onclick = () => launchScene(i);
+            sceneLaunchCol.appendChild(sceneBtn);
+        }
+        mainContainer.appendChild(sceneLaunchCol);
+
+        // Create Track Columns
+        for (let i = 0; i < NUM_TRACKS; i++) {
+            const trackCol = document.createElement('div');
+            trackCol.className = 'daw-track-column';
+
+            // --- Mixer Strip (Top) ---
+            const strip = document.createElement('div');
+            strip.className = 'mixer-strip';
+            strip.innerHTML = `
+                <div class="track-name">TRACK ${i + 1}</div>
+                <input type="range" class="pan-knob" min="-1" max="1" step="0.1" value="0" id="pan-${i}" oninput="setPan(${i}, this.value)">
+                <div class="mute-solo-group">
+                    <button class="btn-mute" id="mute-${i}" onclick="toggleMute(${i})">M</button>
+                    <button class="btn-solo" id="solo-${i}" onclick="toggleSolo(${i})">S</button>
+                </div>
+            `;
+            trackCol.appendChild(strip);
+
+            // --- Clip Grid (Middle) ---
+            const clipGrid = document.createElement('div');
+            clipGrid.className = 'clip-grid';
+            for (let j = 0; j < NUM_SCENES; j++) {
+                const clipSlot = document.createElement('div');
+                clipSlot.className = 'clip-slot';
+                clipSlot.id = `clip-${i}-${j}`;
+                clipSlot.innerText = '+';
+                clipSlot.onclick = () => handleClipClick(i, j);
+                clipGrid.appendChild(clipSlot);
+            }
+            trackCol.appendChild(clipGrid);
+            
+            // --- Fader Section (Bottom) ---
+            const faderSection = document.createElement('div');
+            faderSection.className = 'fader-section';
+            faderSection.innerHTML = `
+                <div class="meter-container"><div class="meter-level" id="meter-${i}"></div></div>
+                <input type="range" class="fader" min="0" max="1.2" step="0.01" value="1" id="fader-${i}" oninput="setVolume(${i}, this.value)">
+            `;
+            trackCol.appendChild(faderSection);
+
+            mainContainer.appendChild(trackCol);
+        }
+    }
+
+    async function initAudio() {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        await audioCtx.resume();
+        masterOut = audioCtx.destination;
+
+        for (let i = 0; i < NUM_TRACKS; i++) {
+            const panner = audioCtx.createStereoPanner();
+            const gain = audioCtx.createGain();
+            const soloGain = audioCtx.createGain();
+            const meter = audioCtx.createAnalyser();
+            meter.fftSize = 256;
+
+            panner.connect(gain).connect(soloGain).connect(meter).connect(masterOut);
+            
+            tracks.push({
+                panner, gain, soloGain, meter,
+                clips: new Array(NUM_SCENES).fill(null),
+                source: null,
+                activeClip: -1,
+                isMuted: false, isSoloed: false, volume: 1
+            });
+        }
+        document.getElementById('engine-status').innerText = "STATUS: READY";
+        document.getElementById('start-btn').style.display = 'none';
+        meterId = requestAnimationFrame(updateMeters);
+    }
+    
+    function handleClipClick(trackIndex, sceneIndex) {
+        const clip = tracks[trackIndex].clips[sceneIndex];
+        if (clip) playClip(trackIndex, sceneIndex);
+        else loadClip(trackIndex, sceneIndex);
+    }
+    
+    function loadClip(trackIndex, sceneIndex) {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'audio/*';
+        input.onchange = async (e) => {
+            const file = e.target.files[0];
+            const arrayBuffer = await file.arrayBuffer();
+            const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+            tracks[trackIndex].clips[sceneIndex] = audioBuffer;
+            
+            const slot = document.getElementById(`clip-${trackIndex}-${sceneIndex}`);
+            slot.innerText = file.name.substring(0, 8);
+            slot.classList.add('loaded');
+        };
+        input.click();
+    }
+    
+    function playClip(trackIndex, sceneIndex) {
+        if (!audioCtx) return;
+        const track = tracks[trackIndex];
+        if (track.source) track.source.stop();
+
+        if (track.activeClip > -1) {
+            document.getElementById(`clip-${trackIndex}-${track.activeClip}`).classList.remove('playing');
+        }
+
+        // If clicking the same clip, stop it.
+        if (track.activeClip === sceneIndex) {
+            track.activeClip = -1;
+            return;
+        }
+
+        track.source = audioCtx.createBufferSource();
+        track.source.buffer = track.clips[sceneIndex];
+        track.source.loop = true;
+        track.source.connect(track.panner);
+        track.source.start(0);
+
+        track.activeClip = sceneIndex;
+        document.getElementById(`clip-${trackIndex}-${sceneIndex}`).classList.add('playing');
+    }
+
+    function launchScene(sceneIndex) {
+        activeScene = sceneIndex;
+        for (let i = 0; i < NUM_TRACKS; i++) {
+            if (tracks[i].clips[sceneIndex]) {
+                playClip(i, sceneIndex);
+            }
+        }
+    }
+
+    window.setVolume = (i, val) => {
+        tracks[i].volume = val;
+        if (!tracks[i].isMuted) tracks[i].gain.gain.setValueAtTime(val, audioCtx.currentTime);
+    }
+
+    window.setPan = (i, val) => { // <-- FIXED PAN KNOB
+        if(tracks[i]) tracks[i].panner.pan.setValueAtTime(parseFloat(val), audioCtx.currentTime);
+    }
+    
+    window.toggleMute = (i) => {
+        const t = tracks[i]; t.isMuted = !t.isMuted;
+        document.getElementById(`mute-${i}`).classList.toggle('active', t.isMuted);
+        t.gain.gain.setValueAtTime(t.isMuted ? 0 : t.volume, audioCtx.currentTime);
+    }
+    
+    window.toggleSolo = (i) => {
+        const t = tracks[i]; t.isSoloed = !t.isSoloed;
+        document.getElementById(`solo-${i}`).classList.toggle('active', t.isSoloed);
+        const anySolo = tracks.some(tr => tr.isSoloed);
+        tracks.forEach(tr => tr.soloGain.gain.setValueAtTime(anySolo ? (tr.isSoloed ? 1 : 0) : 1, audioCtx.currentTime));
+    }
+
+    function updateMeters() {
+        tracks.forEach((track, i) => {
+            if (!track.meter) return;
+            const dataArray = new Uint8Array(track.meter.frequencyBinCount);
+            track.meter.getByteTimeDomainData(dataArray);
+            let sum = 0.0;
+            for (const a of dataArray) sum += ((a / 128.0) - 1)**2;
+            const rms = Math.sqrt(sum / dataArray.length);
+            const db = 20 * Math.log10(rms);
+            const height = Math.max(0, Math.min(100, (db + 60) * (100 / 60)));
+            document.getElementById(`meter-${i}`).style.height = `${height}%`;
+        });
+        meterId = requestAnimationFrame(updateMeters);
+    }
+
+    setupUI();
+    document.getElementById('start-btn').addEventListener('click', initAudio);
+
+</script>
+</body>
+</html>

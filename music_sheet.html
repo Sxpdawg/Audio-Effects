@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Music Sheet Generator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <!-- ABC.js library for robust music notation rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/abcjs@6.2.0/dist/abcjs-basic-min.js"></script>
+    <style>
+        #music-sheet-widget {
+            font-family: 'Space-Mono', monospace;
+            background-color: #000000;
+            color: #FFFFFF;
+            padding: 30px;
+            border: 2px solid #333;
+            max-width: 900px;
+            margin: 20px auto;
+        }
+        #music-sheet-widget h2 {
+            margin: 0 0 25px 0;
+            text-transform: uppercase;
+            color: #FF0000;
+            font-size: 2rem;
+            font-weight: 700;
+            border-left: 10px solid #FF0000;
+            padding-left: 15px;
+        }
+        #music-sheet-widget .generator-body {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+        #music-sheet-widget textarea {
+            width: 100%;
+            min-height: 400px;
+            padding: 15px;
+            background-color: #111;
+            border: 1px solid #333;
+            color: #FFFFFF;
+            font-family: 'Space Mono', monospace;
+            font-size: 1rem;
+        }
+        #music-sheet-widget textarea:focus {
+            border-color: #FF0000;
+            outline: none;
+        }
+        #music-sheet-widget .controls {
+            text-align: center;
+        }
+        #music-sheet-widget button {
+            background-color: #FF0000;
+            color: #000000;
+            border: 2px solid #FF0000;
+            padding: 15px 30px;
+            font-family: 'Space Mono', monospace;
+            text-transform: uppercase;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 1.1rem;
+            transition: all 0.2s ease;
+        }
+        #music-sheet-widget button:hover {
+            background-color: #FFFFFF;
+            border-color: #FFFFFF;
+        }
+        #music-sheet-widget .instructions {
+            background: #111;
+            padding: 20px;
+            font-size: 0.9rem;
+            border: 1px solid #333;
+        }
+        #music-sheet-widget .instructions h3 {
+            margin-top: 0;
+            color: #FF0000;
+            text-transform: uppercase;
+        }
+        #music-sheet-widget .instructions code {
+            color: #FFFFFF;
+            background: #FF000020;
+            padding: 2px 5px;
+        }
+        #music-sheet-widget #sheet-preview {
+            background-color: #FFFFFF;
+            padding: 20px;
+            border: 1px solid #555;
+            overflow-x: auto;
+        }
+        #music-sheet-widget .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<div id="music-sheet-widget">
+    <h2>Music Sheet Generator</h2>
+    
+    <div class="generator-body">
+        <div class="instructions">
+            <h3>ABC Notation Guide</h3>
+            <p>Type or paste your song in ABC format below. Use these headers:</p>
+            <ul>
+                <li><code>T:</code> Title of the song</li>
+                <li><code>C:</code> Composer</li>
+                <li><code>K:</code> Key (e.g., <code>K:Cmaj</code>, <code>K:Am</code>, <code>K:G</code>)</li>
+                <li><code>M:</code> Meter/Time Signature (e.g., <code>M:4/4</code>)</li>
+                <li><code>L:</code> Default note length (e.g., <code>L:1/8</code>)</li>
+            </ul>
+            <p>Notes: <code>C D E F G A B</code>. Octaves: <code>C,</code> (low), <code>C</code> (middle), <code>c</code> (high), <code>c'</code> (higher).</p>
+        </div>
+
+        <textarea id="abc-input" spellcheck="false">
+X:1
+T:The Legacy Jig
+C:Ólafur Arnalds (arr. for ABC)
+M:6/8
+L:1/8
+K:Am
+|:"Am"EAE A2e | "G"dcd B2G | "C"EGE c2E | "G"DED G2B |
+"Am"EAE A2e | "G"dcd B2d | "C"ege "G"dBG | "Am"A3 A3 :|
+|:"Am"a2e a2e | "G"g2d g2d | "C"ege c2E | "G"DED G2B |
+"Am"a2e a2e | "G"g2d g2d | "C"ege "G"dBG | "Am"A3 A3 ||
+        </textarea>
+
+        <div class="controls">
+            <button id="generate-btn">Generate PDF & Preview</button>
+        </div>
+        
+        <!-- The rendered sheet music preview will appear here -->
+        <div id="sheet-preview"></div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        const abcInput = document.getElementById('abc-input');
+        const generateBtn = document.getElementById('generate-btn');
+        const previewDiv = document.getElementById('sheet-preview');
+
+        // --- Render Functions ---
+        function renderPreview(abcString) {
+            // Render visible preview on the page
+            ABCJS.renderAbc(previewDiv, abcString, { 
+                responsive: "resize" 
+            });
+        }
+
+        function renderPdf(abcString) {
+            // Render a downloadable PDF
+            // The 'paper' element is created and destroyed by abcjs for PDF generation
+            ABCJS.renderAbc("paper", abcString, {
+                format: "A4",
+                header_only: false,
+                staffwidth: 700,
+                margins: {
+                    top: 20,
+                    bottom: 20,
+                    left: 20,
+                    right: 20
+                }
+            });
+        }
+        
+        // --- Event Handler ---
+        generateBtn.addEventListener('click', () => {
+            const abcString = abcInput.value.trim();
+            if (abcString) {
+                renderPreview(abcString);
+                renderPdf(abcString);
+            }
+        });
+
+        // --- Initial Load ---
+        // Render a preview of the default song when the page loads
+        if (abcInput.value.trim()) {
+            renderPreview(abcInput.value.trim());
+        }
+
+    })();
+</script>
+
+</body>
+</html>

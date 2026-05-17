@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>mixindabox - Creative FX</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* Scoped Isolation */
+        #mdb-efx-root {
+            --bg: #000000;
+            --text: #FFFFFF;
+            --accent: #FF0000;
+            --border: 1px solid #333;
+            
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Space Mono', monospace;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 1400px;
+            margin: 0 auto;
+            box-sizing: border-box;
+        }
+
+        #mdb-efx-root * { box-sizing: border-box; }
+
+        #mdb-efx-root header {
+            width: 100%;
+            min-width: 100%; /* Force full width */
+            margin-bottom: 20px;
+            text-align: center;
+            border-bottom: 2px solid var(--accent);
+            padding-bottom: 20px;
+            flex-shrink: 0;
+            box-sizing: border-box;
+        }
+
+        #mdb-efx-root h1 { margin: 0; text-transform: uppercase; color: var(--text); font-size: 1.5rem; white-space: nowrap; }
+        #mdb-efx-root .status { color: var(--accent); font-size: 0.8rem; margin-top: 5px; }
+
+        #mdb-efx-root .master-strip {
+            width: 100%;
+            min-width: 100%; /* Force full width */
+            border: var(--border);
+            padding: 20px;
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: center;
+            background: #0a0a0a;
+            flex-shrink: 0;
+            box-sizing: border-box;
+        }
+
+        #mdb-efx-root .btn-init {
+            background: var(--accent); color: white; border: none; padding: 10px 30px;
+            font-family: 'Space Mono'; font-weight: bold; cursor: pointer; text-transform: uppercase; font-size: 1rem;
+        }
+
+        #mdb-efx-root .rig-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 15px; width: 100%; margin-bottom: 50px;
+        }
+
+        #mdb-efx-root .pedal {
+            border: var(--border); padding: 10px; height: 300px;
+            display: flex; flex-direction: column; align-items: center;
+            background: #050505; transition: all 0.2s; position: relative;
+        }
+
+        #mdb-efx-root .pedal.active { border-color: var(--accent); box-shadow: 0 0 10px rgba(255,0,0,0.2); }
+        
+        #mdb-efx-root .pedal-name {
+            font-weight: 700; font-size: 0.7rem; text-transform: uppercase;
+            margin-bottom: 15px; text-align: center; width: 100%;
+            border-bottom: 1px solid #222; padding-bottom: 5px; color: #888;
+        }
+        #mdb-efx-root .pedal.active .pedal-name { color: var(--accent); }
+
+        #mdb-efx-root .knob-area {
+            flex-grow: 1; width: 100%; display: flex; flex-direction: column;
+            gap: 15px; justify-content: center;
+        }
+
+        #mdb-efx-root .control {
+            display: flex; flex-direction: column; font-size: 0.6rem;
+            text-transform: uppercase; color: #666;
+        }
+
+        #mdb-efx-root input[type="range"] {
+            -webkit-appearance: none; width: 100%; background: transparent; margin: 5px 0;
+        }
+        #mdb-efx-root input[type="range"]::-webkit-slider-runnable-track { height: 4px; background: #222; border-radius: 2px; }
+        #mdb-efx-root input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; height: 12px; width: 12px; background: #444;
+            cursor: pointer; margin-top: -4px; border-radius: 50%;
+        }
+        #mdb-efx-root .pedal.active input[type="range"]::-webkit-slider-thumb { background: var(--accent); }
+
+        #mdb-efx-root .stomp-container {
+            margin-top: auto; display: flex; flex-direction: column;
+            align-items: center; width: 100%;
+        }
+
+        #mdb-efx-root .led {
+            width: 8px; height: 8px; background: #222; margin-bottom: 10px;
+            border-radius: 50%; transition: all 0.1s;
+        }
+        #mdb-efx-root .pedal.active .led { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+
+        #mdb-efx-root .stomp {
+            width: 100%; padding: 10px; background: #111; border: 1px solid #333;
+            color: #444; cursor: pointer; font-family: 'Space Mono'; font-size: 0.7rem;
+            text-transform: uppercase; font-weight: bold; transition: all 0.1s;
+        }
+        #mdb-efx-root .pedal.active .stomp { background: var(--accent); color: #fff; border-color: var(--accent); }
+        #mdb-efx-root .stomp:active { transform: scale(0.98); }
+    </style>
+</head>
+<body>
+
+<div id="mdb-efx-root">
+    <header>
+        <h1>CREATIVE FX RACK</h1>
+        <div class="status" id="engine-status">STATUS: STANDBY (CLICK START)</div>
+    </header>
+
+    <div class="master-strip">
+        <button class="btn-init" id="start-btn">START AUDIO ENGINE</button>
+    </div>
+
+    <div class="rig-grid">
+        
+        <!-- 0. COMPRESSOR -->
+        <div class="pedal" id="pedal-comp">
+            <div class="pedal-name">COMPRESSOR</div>
+            <div class="knob-area">
+                <div class="control"><label>RATIO: <span id="v-cmp-rat">4</span>:1</label><input type="range" min="1" max="20" value="4" step="0.5" data-param="ratio"></div>
+                <div class="control"><label>THRESH: <span id="v-cmp-thr">-24</span>dB</label><input type="range" min="-60" max="0" value="-24" step="1" data-param="threshold"></div>
+            </div>
+            <div class="stomp-container"><div class="led"></div><button class="stomp" onclick="togglePedal('comp')">BYPASS</button></div>
+        </div>
+
+        <!-- 1. FILTER -->
+        <div class="pedal" id="pedal-filter">
+            <div class="pedal-name">FILTER</div>
+            <div class="knob-area">
+                <div class="control"><label>CUTOFF: <span id="v-fil-fr">1000</span>Hz</label><input type="range" min="200" max="5000" value="1000" step="100" data-param="freq"></div>
+                <div class="control"><label>RESO: <span id="v-fil-q">1</span></label><input type="range" min="0.1" max="10" value="1" step="0.1" data-param="q"></div>
+            </div>
+            <div class="stomp-container"><div class="led"></div><button class="stomp" onclick="togglePedal('filter')">BYPASS</button></div>
+        </div>
+
+        <!-- 2. 3-BAND EQ -->
+        <div class="pedal" id="pedal-eq">
+            <div class="pedal-name">3-BAND EQ</div>
+            <div class="knob-area">
+                <div class="control"><label>HI: <span id="v-eq-hi">0</span>dB</label><input type="range" min="-12" max="12" value="0" step="1" data-param="high"></div>
+                <div class="control"><label>MID: <span id="v-eq-mid">0</span>dB</label><input type="range" min="-12" max="12" value="0" step="1" data-param="mid"></div>
+                <div class="control"><label>LOW: <span id="v-eq-lo">0</span>dB</label><input type="range" min="-12" max="12" value="0" step="1" data-param="low"></div>
+            </div>
+            <div class="stomp-container"><div class="led"></div><button class="stomp" onclick="togglePedal('eq')">BYPASS</button></div>
+        </div>
+
+        <!-- 3. CHORUS -->
+        <div class="pedal" id="pedal-chorus">
+            <div class="pedal-name">CHORUS</div>
+            <div class="knob-area">
+                <div class="control"><label>RATE: <span id="v-ch-rt">1.5</span>Hz</label><input type="range" min="0.1" max="5" value="1.5" step="0.1" data-param="rate"></div>
+                <div class="control"><label>DEPTH: <span id="v-ch-dp">0.002</span></label><input type="range" min="0.001" max="0.005" value="0.002" step="0.001" data-param="depth"></div>
+            </div>
+            <div class="stomp-container"><div class="led"></div><button class="stomp" onclick="togglePedal('chorus')">BYPASS</button></div>
+        </div>
+
+        <!-- 4. FLANGER -->
+        <div class="pedal" id="pedal-flange">
+            <div class="pedal-name">FLANGER</div>
+            <div class="knob-area">
+                <div class="control"><label>RATE: <span id="v-fl-rt">0.25</span>Hz</label><input type="range" min="0.1" max="2" value="0.25" step="0.05" data-param="rate"></div>
+                <div class="control"><label>FBACK: <span id="v-fl-fb">0.5</span></label><input type="range" min="0" max="0.9" value="0.5" step="0.1" data-param="feedback"></div>
+            </div>
+            <div class="stomp-container"><div class="led"></div><button class="stomp" onclick="togglePedal('flange')">BYPASS</button></div>
+        </div>
+
+        <!-- 5. PHASER -->
+        <div class="pedal" id="pedal-phase">
+            <div class="pedal-name">PHASER</div>
+            <div class="knob-area">
+                <div class="control"><label>SPEED: <span id="v-ph-sp">2</span>Hz</label><input type="range" min="0.1" max="10" value="2" step="0.1" data-param="speed"></div>
+                <div class="control"><label>DEPTH: <span id="v-ph-dp">1000</span></label><input type="range" min="100" max="2000" value="1000" step="100" data-param="depth"></div>
+            </div>
+            <div class="stomp-container"><div class="led"></div><button class="stomp" onclick="togglePedal('phase')">BYPASS</button></div>
+        </div>
+
+        <!-- 6. DELAY -->
+        <div class="pedal" id="pedal-delay">
+            <div class="pedal-name">DELAY</div>
+            <div class="knob-area">
+                <div class="control"><label>TIME: <span id="v-del-tm">0.4</span>s</label><input type="range" min="0.1" max="1" value="0.4" step="0.1" data-param="delayTime"></div>
+                <div class="control"><label>FBACK: <span id="v-del-fb">0.3</span></label><input type="range" min="0" max="0.8" value="0.3" step="0.1" data-param="feedback"></div>
+            </div>
+            <div class="stomp-container"><div class="led"></div><button class="stomp" onclick="togglePedal('delay')">BYPASS</button></div>
+        </div>
+
+        <!-- 7. REVERB -->
+        <div class="pedal" id="pedal-verb">
+            <div class="pedal-name">REVERB</div>
+            <div class="knob-area">
+                <div class="control"><label>SIZE: <span id="v-ver-sz">3</span>s</label><input type="range" min="0.5" max="5" value="3" step="0.5" data-param="seconds"></div>
+                <div class="control"><label>MIX: <span id="v-ver-mx">0.4</span></label><input type="range" min="0" max="1" value="0.4" step="0.1" data-param="mix"></div>
+            </div>
+            <div class="stomp-container"><div class="led"></div><button class="stomp" onclick="togglePedal('verb')">BYPASS</button></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let audioCtx, inputSource, masterOut;
+
+    const pedals = {
+        comp: { active: false, params: { threshold: -24, ratio: 4 } },
+        filter: { active: false, params: { freq: 1000, q: 1 } },
+        eq: { active: false, params: { high: 0, mid: 0, low: 0 } },
+        chorus: { active: false, params: { rate: 1.5, depth: 0.002 } },
+        flange: { active: false, params: { rate: 0.25, feedback: 0.5 } },
+        phase: { active: false, params: { speed: 2, depth: 1000 } },
+        delay: { active: false, params: { delayTime: 0.4, feedback: 0.3 } },
+        verb: { active: false, params: { seconds: 3, mix: 0.4 } }
+    };
+
+    document.getElementById('start-btn').addEventListener('click', async () => {
+        if (!audioCtx) {
+            try {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false } });
+                inputSource = audioCtx.createMediaStreamSource(stream);
+                masterOut = audioCtx.destination;
+                buildChain();
+                document.getElementById('engine-status').innerText = "STATUS: LIVE (LISTENING)";
+                document.getElementById('engine-status').style.color = "#FF0000";
+                document.getElementById('start-btn').style.display = 'none';
+            } catch (err) { alert("Mic Error"); }
+        } else if (audioCtx.state === 'suspended') { audioCtx.resume(); }
+    });
+
+    function buildChain() {
+        if(!inputSource) return;
+        inputSource.disconnect();
+        let current = inputSource;
+
+        // 0. COMPRESSOR
+        if(pedals.comp.active) {
+            const comp = audioCtx.createDynamicsCompressor();
+            comp.threshold.value = pedals.comp.params.threshold;
+            comp.ratio.value = pedals.comp.params.ratio;
+            current.connect(comp); current = comp;
+        }
+
+        // 1. FILTER (Low Pass)
+        if(pedals.filter.active) {
+            const f = audioCtx.createBiquadFilter();
+            f.type = 'lowpass';
+            f.frequency.value = pedals.filter.params.freq;
+            f.Q.value = pedals.filter.params.q;
+            current.connect(f); current = f;
+        }
+
+        // 2. EQ (3-Band)
+        if(pedals.eq.active) {
+            const low = audioCtx.createBiquadFilter(); low.type = 'lowshelf'; low.frequency.value = 300; low.gain.value = pedals.eq.params.low;
+            const mid = audioCtx.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 1000; mid.gain.value = pedals.eq.params.mid;
+            const hi = audioCtx.createBiquadFilter(); hi.type = 'highshelf'; hi.frequency.value = 3000; hi.gain.value = pedals.eq.params.high;
+            current.connect(low); low.connect(mid); mid.connect(hi);
+            current = hi;
+        }
+
+        // 3. CHORUS
+        if(pedals.chorus.active) {
+            const d = audioCtx.createDelay(0.01); d.delayTime.value = 0.005;
+            const lfo = audioCtx.createOscillator(); lfo.frequency.value = pedals.chorus.params.rate;
+            const dep = audioCtx.createGain(); dep.gain.value = pedals.chorus.params.depth;
+            lfo.connect(dep); dep.connect(d.delayTime); lfo.start();
+            const mix = audioCtx.createGain(); const dry = audioCtx.createGain();
+            current.connect(d); d.connect(mix); current.connect(dry); dry.connect(mix);
+            current = mix;
+        }
+
+        // 4. FLANGER
+        if(pedals.flange.active) {
+            const d = audioCtx.createDelay(0.01); d.delayTime.value = 0.003;
+            const fb = audioCtx.createGain(); fb.gain.value = pedals.flange.params.feedback;
+            const lfo = audioCtx.createOscillator(); lfo.frequency.value = pedals.flange.params.rate;
+            const dep = audioCtx.createGain(); dep.gain.value = 0.002;
+            lfo.connect(dep); dep.connect(d.delayTime); lfo.start();
+            current.connect(d); d.connect(fb); fb.connect(d);
+            const mix = audioCtx.createGain(); current.connect(mix); d.connect(mix);
+            current = mix;
+        }
+
+        // 5. PHASER
+        if(pedals.phase.active) {
+            const ap1 = audioCtx.createBiquadFilter(); ap1.type = 'allpass';
+            const ap2 = audioCtx.createBiquadFilter(); ap2.type = 'allpass';
+            const lfo = audioCtx.createOscillator(); lfo.frequency.value = pedals.phase.params.speed;
+            const dep = audioCtx.createGain(); dep.gain.value = pedals.phase.params.depth;
+            lfo.connect(dep); dep.connect(ap1.frequency); dep.connect(ap2.frequency); lfo.start();
+            current.connect(ap1); ap1.connect(ap2);
+            const mix = audioCtx.createGain(); current.connect(mix); ap2.connect(mix);
+            current = mix;
+        }
+
+        // 6. DELAY
+        if(pedals.delay.active) {
+            const d = audioCtx.createDelay(2.0); d.delayTime.value = pedals.delay.params.delayTime;
+            const fb = audioCtx.createGain(); fb.gain.value = pedals.delay.params.feedback;
+            const dry = audioCtx.createGain(); const wet = audioCtx.createGain();
+            dry.gain.value = 1; wet.gain.value = 0.5;
+            const mix = audioCtx.createGain(); current.connect(dry); dry.connect(mix);
+            current.connect(d); d.connect(fb); fb.connect(d); d.connect(wet); wet.connect(mix);
+            current = mix;
+        }
+
+        // 7. REVERB
+        if(pedals.verb.active) {
+            const conv = audioCtx.createConvolver();
+            const len = audioCtx.sampleRate * pedals.verb.params.seconds;
+            const buf = audioCtx.createBuffer(2, len, audioCtx.sampleRate);
+            for(let i=0;i<len;i++) { buf.getChannelData(0)[i] = (Math.random()*2-1)*Math.pow(1-i/len, 2); buf.getChannelData(1)[i] = (Math.random()*2-1)*Math.pow(1-i/len, 2); }
+            conv.buffer = buf;
+            const dry = audioCtx.createGain(); const wet = audioCtx.createGain();
+            dry.gain.value = 1 - pedals.verb.params.mix; wet.gain.value = pedals.verb.params.mix;
+            const mix = audioCtx.createGain(); current.connect(dry); dry.connect(mix);
+            current.connect(conv); conv.connect(wet); wet.connect(mix);
+            current = mix;
+        }
+
+        current.connect(masterOut);
+    }
+
+    window.togglePedal = (id) => {
+        if(!audioCtx) return;
+        pedals[id].active = !pedals[id].active;
+        const el = document.getElementById(`pedal-${id}`);
+        el.classList.toggle('active');
+        buildChain();
+    }
+
+    document.querySelectorAll('input').forEach(i => i.addEventListener('input', (e) => {
+        const pid = e.target.closest('.pedal').id.split('-')[1];
+        const prm = e.target.dataset.param;
+        pedals[pid].params[prm] = parseFloat(e.target.value);
+        e.target.previousElementSibling.querySelector('span').innerText = e.target.value;
+        if(pedals[pid].active) buildChain();
+    }));
+</script>
+</body>
+</html>

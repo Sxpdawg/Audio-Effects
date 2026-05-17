@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>mixindabox | Digital Audio Theory</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* --- BRANDING CORE --- */
+        body {
+            background-color: #000000;
+            color: #FFFFFF;
+            font-family: 'Space Mono', monospace;
+            padding: 40px 20px;
+            margin: 0;
+            line-height: 1.4;
+        }
+
+        .tool-container {
+            max-width: 800px;
+            margin: 0 auto;
+            border: 2px solid #FFFFFF;
+            padding: 2.5rem;
+            background-color: #000000;
+            border-radius: 0;
+        }
+
+        h2 {
+            text-transform: uppercase;
+            border-bottom: 2px solid #FF0000;
+            padding-bottom: 10px;
+            margin-top: 0;
+            letter-spacing: 3px;
+        }
+
+        /* --- VISUALIZER CANVAS --- */
+        .canvas-container {
+            background: #0A0A0A;
+            border: 1px solid #333;
+            margin: 20px 0;
+            position: relative;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 300px;
+        }
+
+        /* --- CONTROLS GRID --- */
+        .controls-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .control-group {
+            background: #111;
+            padding: 15px;
+            border: 1px solid #222;
+        }
+
+        label {
+            display: block;
+            font-size: 0.7rem;
+            color: #FF0000;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+
+        input[type=range] {
+            width: 100%;
+            cursor: pointer;
+            accent-color: #FF0000;
+        }
+
+        .val-display {
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+
+        /* --- STATS GRID (Avoiding Tables) --- */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+            margin-top: 20px;
+            border-top: 1px solid #333;
+            padding-top: 20px;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 0.6rem;
+            color: #888;
+            text-transform: uppercase;
+            display: block;
+        }
+
+        .stat-val {
+            font-size: 0.9rem;
+            color: #FFF;
+            font-weight: bold;
+        }
+
+        .footer-tag {
+            margin-top: 40px;
+            font-size: 1rem;
+            text-align: center;
+            letter-spacing: 5px;
+            border-top: 1px solid #222;
+            padding-top: 20px;
+            font-weight: bold;
+            text-transform: lowercase;
+        }
+
+        @media (max-width: 600px) {
+            .controls-grid, .stats-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="tool-container">
+    <h2>Audio Resolution Visualizer</h2>
+    
+    <div class="canvas-container">
+        <canvas id="waveCanvas"></canvas>
+    </div>
+
+    <div class="controls-grid">
+        <div class="control-group">
+            <label>Sample Rate (Frequency)</label>
+            <input type="range" id="rateRange" min="4" max="64" value="16" oninput="draw()">
+            <div class="val-display" id="rateVal">16 kHz</div>
+            <p style="font-size: 0.6rem; color: #666;">Affects the horizontal "steps". Higher rate = more frequency detail.</p>
+        </div>
+
+        <div class="control-group">
+            <label>Bit Depth (Amplitude)</label>
+            <input type="range" id="bitRange" min="2" max="16" value="4" oninput="draw()">
+            <div class="val-display" id="bitVal">4 Bit</div>
+            <p style="font-size: 0.6rem; color: #666;">Affects the vertical "steps". Higher depth = more dynamic range.</p>
+        </div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-item">
+            <span class="stat-label">Nyquist Limit</span>
+            <span class="stat-val" id="nyquist">8.0 kHz</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">Dynamic Range</span>
+            <span class="stat-val" id="dynRange">24.08 dB</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">Theoretical Quality</span>
+            <span class="stat-val" id="quality">Low-Fi</span>
+        </div>
+    </div>
+
+    <div class="footer-tag">mixindabox</div>
+</div>
+
+<script>
+    const canvas = document.getElementById('waveCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function draw() {
+        const sampleRate = parseInt(document.getElementById('rateRange').value);
+        const bitDepth = parseInt(document.getElementById('bitRange').value);
+        
+        // Update labels
+        document.getElementById('rateVal').innerText = sampleRate + " kHz";
+        document.getElementById('bitVal').innerText = bitDepth + " Bit";
+        
+        // Update stats
+        document.getElementById('nyquist').innerText = (sampleRate / 2).toFixed(1) + " kHz";
+        const db = bitDepth * 6.02;
+        document.getElementById('dynRange').innerText = db.toFixed(2) + " dB";
+        
+        let quality = "Professional";
+        if (bitDepth < 8 || sampleRate < 22) quality = "Lo-Fi";
+        else if (bitDepth < 16 || sampleRate < 44) quality = "Consumer";
+        document.getElementById('quality').innerText = quality;
+
+        // Resize canvas for sharp resolution
+        canvas.width = canvas.offsetWidth;
+        canvas.height = 300;
+
+        const w = canvas.width;
+        const h = canvas.height;
+        const midY = h / 2;
+        const amplitude = h * 0.35;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // 1. Draw Grid lines
+        ctx.strokeStyle = '#222';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, midY); ctx.lineTo(w, midY);
+        ctx.stroke();
+
+        // 2. Draw Analog Wave (Smooth)
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.setLineDash([5, 5]);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = 0; x < w; x++) {
+            let y = midY + Math.sin(x * 0.02) * amplitude;
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]); // Reset
+
+        // 3. Draw Digital Wave (Steps)
+        const stepWidth = w / sampleRate;
+        const levels = Math.pow(2, bitDepth);
+        
+        ctx.strokeStyle = '#FF0000';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+
+        for (let i = 0; i < sampleRate; i++) {
+            let startX = i * stepWidth;
+            let endX = (i + 1) * stepWidth;
+            
+            // Sample the analog wave at the start of the step
+            let rawY = Math.sin(startX * 0.02) * amplitude;
+            
+            // Quantize Y based on bit depth
+            let quantizedY = Math.round((rawY / amplitude) * (levels/2)) / (levels/2) * amplitude;
+            
+            let drawY = midY + quantizedY;
+
+            if (i === 0) ctx.moveTo(startX, drawY);
+            ctx.lineTo(endX, drawY);
+            
+            // Vertical bar
+            if (i < sampleRate - 1) {
+                let nextRawY = Math.sin(endX * 0.02) * amplitude;
+                let nextQuantY = Math.round((nextRawY / amplitude) * (levels/2)) / (levels/2) * amplitude;
+                ctx.lineTo(endX, midY + nextQuantY);
+            }
+        }
+        ctx.stroke();
+
+        // Draw points
+        ctx.fillStyle = '#FF0000';
+        for (let i = 0; i <= sampleRate; i++) {
+            let x = i * stepWidth;
+            let rawY = Math.sin(x * 0.02) * amplitude;
+            let quantizedY = Math.round((rawY / amplitude) * (levels/2)) / (levels/2) * amplitude;
+            ctx.beginPath();
+            ctx.arc(x, midY + quantizedY, 3, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    // Initial draw
+    window.addEventListener('resize', draw);
+    draw();
+</script>
+
+</body>
+</html>

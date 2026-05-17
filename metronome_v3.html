@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Metronome Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #101010;
+            --surface-color: #1d1d1d;
+            --primary-text: #e0e0e0;
+            --accent-color: #ff0000;
+            --off-white: #ccc;
+            --disabled-color: #444;
+        }
+
+        #metronome-app {
+            background-color: var(--surface-color);
+            border: 2px solid var(--accent-color);
+            padding: 1.5rem 2rem;
+            margin: 2rem auto;
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+            font-family: 'Space Mono', monospace;
+            color: var(--primary-text);
+        }
+
+        #metronome-app .display-area { margin-bottom: 1.5rem; }
+        #metronome-app #visual-indicator {
+            width: 30px; height: 30px; margin: 0 auto 1rem auto;
+            border-radius: 50%; background-color: #333;
+            transition: background-color 0.05s ease-in-out;
+            border: 2px solid #444;
+        }
+        #metronome-app #visual-indicator.beat { background-color: var(--off-white); border-color: var(--off-white); }
+        #metronome-app #visual-indicator.downbeat { background-color: var(--accent-color); border-color: var(--accent-color); }
+
+        #metronome-app #bpm-display { font-size: 4.5rem; font-weight: 700; line-height: 1; }
+        #metronome-app .bpm-label { font-size: 1rem; color: #888; }
+
+        #metronome-app .main-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1rem 0; }
+        #metronome-app #start-stop-btn, #metronome-app #tap-tempo-btn {
+            width: 100%; padding: 1rem; background-color: #333; color: var(--primary-text);
+            border: 1px solid #555; font-family: inherit; font-size: 1.2rem; font-weight: 700; cursor: pointer;
+        }
+        #metronome-app #start-stop-btn.playing { background-color: var(--accent-color); border-color: var(--accent-color); }
+        
+        #metronome-app .slider-group { margin: 1rem 0; }
+        #metronome-app label { display: block; font-size: 0.8rem; color: #888; margin-bottom: 0.5rem; }
+        #metronome-app input[type="range"] { width: 100%; cursor: pointer; }
+
+        #metronome-app .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; text-align: left; margin-top: 1.5rem; }
+        #metronome-app .options-group h4 { margin: 0 0 10px 0; border-bottom: 1px solid #444; padding-bottom: 5px; font-size: 0.9rem; }
+        #metronome-app .btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
+        #metronome-app .group-btn {
+            background: none; border: 1px solid #555; color: var(--off-white);
+            font-family: inherit; font-size: 0.8rem; padding: 8px 10px; cursor: pointer;
+        }
+        #metronome-app .group-btn.active { background-color: var(--accent-color); border-color: var(--accent-color); }
+
+        #metronome-app .advanced-group { grid-column: 1 / -1; }
+        #metronome-app .ghost-controls { display: flex; align-items: center; gap: 10px; }
+        #metronome-app .ghost-controls input[type="number"] {
+            width: 50px; background: #222; border: 1px solid #555; color: var(--primary-text);
+            font-family: inherit; padding: 5px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="metronome-app">
+    <div class="display-area">
+        <div id="visual-indicator"></div>
+        <div id="bpm-display">120</div>
+        <div class="bpm-label">BPM</div>
+    </div>
+
+    <div class="slider-group">
+        <label for="tempo-slider">TEMPO</label>
+        <input type="range" id="tempo-slider" min="20" max="300" value="120">
+    </div>
+    
+    <div class="main-controls">
+        <button id="start-stop-btn">START</button>
+        <button id="tap-tempo-btn">TAP</button>
+    </div>
+
+    <div class="slider-group">
+        <label for="volume-slider">VOLUME</label>
+        <input type="range" id="volume-slider" min="0" max="1" step="0.05" value="0.8">
+    </div>
+
+    <div class="options-grid">
+        <div class="options-group">
+            <h4>TIME SIGNATURE</h4>
+            <div id="ts-group" class="btn-group">
+                <button class="group-btn active" data-beats="4">4/4</button>
+                <button class="group-btn" data-beats="3">3/4</button>
+                <button class="group-btn" data-beats="2">2/4</button>
+                <button class="group-btn" data-beats="5">5/4</button>
+                <button class="group-btn" data-beats="7">7/8</button>
+            </div>
+        </div>
+        <div class="options-group">
+            <h4>SUBDIVISION</h4>
+            <div id="sub-group" class="btn-group">
+                <button class="group-btn active" data-sub="1">1/4</button>
+                <button class="group-btn" data-sub="2">1/8</button>
+                <button class="group-btn" data-sub="3">Triplet</button>
+                <button class="group-btn" data-sub="4">1/16</button>
+            </div>
+        </div>
+        <div class="options-group advanced-group">
+            <h4>GHOST MODE (BAR MUTING)</h4>
+            <div class="ghost-controls">
+                <input type="checkbox" id="ghost-enable">
+                <label for="ghost-enable">Enable</label>
+                Play <input type="number" id="ghost-play-bars" value="3" min="1"> 
+                Mute <input type="number" id="ghost-mute-bars" value="1" min="1"> 
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const MetronomePro = {
+    // --- Properties ---
+    audioCtx: null,
+    masterVolume: null,
+    isPlaying: false,
+    bpm: 120,
+    beatsPerMeasure: 4,
+    subdivision: 1,
+    currentSubdivision: 0,
+    nextNoteTime: 0.0,
+    scheduleAheadTime: 0.1,
+    schedulerTimerId: null,
+    tapHistory: [],
+    // Ghost Mode
+    ghostEnabled: false,
+    ghostPlayBars: 3,
+    ghostMuteBars: 1,
+    isGhostMuted: false,
+    barCounter: 0,
+
+    // --- Core Methods ---
+    init() {
+        this.ui.initDOMElements();
+        this.ui.addEventListeners();
+        this.ui.updateBPMDisplay();
+    },
+
+    start() {
+        if (this.isPlaying) return;
+        if (this.audioCtx === null) {
+            this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            this.masterVolume = this.audioCtx.createGain();
+            this.masterVolume.connect(this.audioCtx.destination);
+            this.masterVolume.gain.value = this.ui.volumeSlider.value;
+        }
+        this.isPlaying = true;
+        this.currentSubdivision = 0;
+        this.barCounter = 0;
+        this.isGhostMuted = false;
+        this.nextNoteTime = this.audioCtx.currentTime + 0.1;
+        this.schedulerTimerId = setInterval(() => this.scheduler(), 25);
+        this.ui.updateStartButton(true);
+    },
+
+    stop() {
+        this.isPlaying = false;
+        clearInterval(this.schedulerTimerId);
+        this.ui.updateStartButton(false);
+        this.ui.updateVisualIndicator(false);
+    },
+
+    // --- Scheduling Logic ---
+    scheduler() {
+        while (this.nextNoteTime < this.audioCtx.currentTime + this.scheduleAheadTime) {
+            if (!this.isGhostMuted) {
+                this.scheduleClick(this.nextNoteTime);
+            }
+            this.nextNote();
+        }
+    },
+
+    scheduleClick(time) {
+        const isBeat = this.currentSubdivision % this.subdivision === 0;
+        if (!isBeat) return; // Don't schedule visual for non-beat subdivisions
+
+        const isDownbeat = this.currentSubdivision % (this.beatsPerMeasure * this.subdivision) === 0;
+        const pitch = isDownbeat ? 1200 : (isBeat ? 800 : 400);
+        const volume = isDownbeat ? 1.0 : (isBeat ? 0.6 : 0.2);
+
+        const osc = this.audioCtx.createOscillator();
+        const gain = this.audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(this.masterVolume);
+        
+        osc.frequency.value = pitch;
+        gain.gain.setValueAtTime(volume, time);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
+
+        osc.start(time);
+        osc.stop(time + 0.05);
+        
+        setTimeout(() => this.ui.updateVisualIndicator(true, isDownbeat), (time - this.audioCtx.currentTime) * 1000);
+    },
+
+    nextNote() {
+        const secondsPerSubdivision = (60.0 / this.bpm) / this.subdivision;
+        this.nextNoteTime += secondsPerSubdivision;
+        
+        // Update beat counters for Ghost Mode
+        if (this.currentSubdivision % (this.beatsPerMeasure * this.subdivision) === 0) {
+             if (this.barCounter > 0) { // Don't increment on the very first beat
+                this.updateGhostState();
+            }
+            this.barCounter++;
+        }
+
+        this.currentSubdivision++;
+    },
+
+    // --- Feature Logic ---
+    handleTap() {
+        const now = performance.now();
+        if (this.tapHistory.length > 0 && (now - this.tapHistory[this.tapHistory.length-1] > 2000)) {
+            this.tapHistory = []; // Reset if tap was too long ago
+        }
+        this.tapHistory.push(now);
+        if (this.tapHistory.length > 4) {
+            this.tapHistory.shift();
+        }
+        if (this.tapHistory.length < 2) return;
+
+        const intervals = [];
+        for (let i = 1; i < this.tapHistory.length; i++) {
+            intervals.push(this.tapHistory[i] - this.tapHistory[i-1]);
+        }
+        const avgInterval = intervals.reduce((sum, val) => sum + val, 0) / intervals.length;
+        const newBpm = Math.round(60000 / avgInterval);
+
+        this.bpm = Math.max(20, Math.min(300, newBpm));
+        this.ui.updateBPMDisplay(true);
+    },
+    
+    updateGhostState() {
+        if (!this.ghostEnabled) {
+            this.isGhostMuted = false;
+            return;
+        }
+        const totalCycle = this.ghostPlayBars + this.ghostMuteBars;
+        const positionInCycle = (this.barCounter -1) % totalCycle;
+        this.isGhostMuted = positionInCycle >= this.ghostPlayBars;
+    },
+
+    // --- UI Object ---
+    ui: {
+        bpmDisplay: null, tempoSlider: null, startStopBtn: null, tapTempoBtn: null,
+        tsButtons: null, subButtons: null, visualIndicator: null, volumeSlider: null,
+        ghostEnable: null, ghostPlayBars: null, ghostMuteBars: null,
+
+        initDOMElements() {
+            this.bpmDisplay = document.getElementById('bpm-display');
+            this.tempoSlider = document.getElementById('tempo-slider');
+            this.startStopBtn = document.getElementById('start-stop-btn');
+            this.tapTempoBtn = document.getElementById('tap-tempo-btn');
+            this.visualIndicator = document.getElementById('visual-indicator');
+            this.volumeSlider = document.getElementById('volume-slider');
+            this.tsGroup = document.getElementById('ts-group');
+            this.subGroup = document.getElementById('sub-group');
+            this.ghostEnable = document.getElementById('ghost-enable');
+            this.ghostPlayBars = document.getElementById('ghost-play-bars');
+            this.ghostMuteBars = document.getElementById('ghost-mute-bars');
+        },
+
+        addEventListeners() {
+            this.startStopBtn.addEventListener('click', () => MetronomePro.isPlaying ? MetronomePro.stop() : MetronomePro.start());
+            this.tapTempoBtn.addEventListener('click', () => MetronomePro.handleTap());
+            this.tempoSlider.addEventListener('input', (e) => { MetronomePro.bpm = parseInt(e.target.value, 10); this.updateBPMDisplay(); });
+            this.volumeSlider.addEventListener('input', (e) => { if(MetronomePro.masterVolume) MetronomePro.masterVolume.gain.value = e.target.value; });
+            this.tsGroup.addEventListener('click', (e) => { if(e.target.classList.contains('group-btn')) this.handleGroupBtnClick(e, 'ts'); });
+            this.subGroup.addEventListener('click', (e) => { if(e.target.classList.contains('group-btn')) this.handleGroupBtnClick(e, 'sub'); });
+            this.ghostEnable.addEventListener('change', (e) => { MetronomePro.ghostEnabled = e.target.checked; });
+            this.ghostPlayBars.addEventListener('input', (e) => { MetronomePro.ghostPlayBars = parseInt(e.target.value, 10) || 1; });
+            this.ghostMuteBars.addEventListener('input', (e) => { MetronomePro.ghostMuteBars = parseInt(e.target.value, 10) || 1; });
+        },
+        
+        handleGroupBtnClick(e, type) {
+            const group = type === 'ts' ? this.tsGroup : this.subGroup;
+            group.querySelector('.active').classList.remove('active');
+            e.target.classList.add('active');
+            if (type === 'ts') MetronomePro.beatsPerMeasure = parseInt(e.target.dataset.beats, 10);
+            else MetronomePro.subdivision = parseInt(e.target.dataset.sub, 10);
+        },
+
+        updateBPMDisplay(fromTap = false) {
+            this.bpmDisplay.textContent = MetronomePro.bpm;
+            if(!fromTap) this.tempoSlider.value = MetronomePro.bpm;
+        },
+
+        updateStartButton(isPlaying) {
+            this.startStopBtn.textContent = isPlaying ? 'STOP' : 'START';
+            this.startStopBtn.classList.toggle('playing', isPlaying);
+        },
+
+        updateVisualIndicator(isBeating, isDownbeat = false) {
+            this.visualIndicator.classList.remove('beat', 'downbeat');
+            if (isBeating) this.visualIndicator.classList.add(isDownbeat ? 'downbeat' : 'beat');
+        }
+    }
+};
+
+MetronomePro.init();
+</script>
+
+</body>
+</html>

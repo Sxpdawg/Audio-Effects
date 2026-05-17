@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Track Audio Recorder</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* 
+           Scoped Styles for the Audio Recorder Widget 
+           Using ID selector to minimize leak into global styles
+        */
+        #audio-recorder-widget {
+            font-family: 'Space Mono', monospace;
+            background-color: #000000;
+            color: #FFFFFF;
+            padding: 20px;
+            border: 1px solid #333;
+            max-width: 900px;
+            margin: 0 auto;
+            box-sizing: border-box;
+        }
+
+        #audio-recorder-widget * {
+            box-sizing: border-box;
+        }
+
+        #audio-recorder-widget h2 {
+            margin-top: 0;
+            text-transform: uppercase;
+            border-bottom: 2px solid #FF0000;
+            padding-bottom: 10px;
+            font-size: 1.5rem;
+        }
+
+        #audio-recorder-widget .controls-global {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #111;
+            border: 1px solid #333;
+        }
+
+        #audio-recorder-widget button {
+            background-color: #000000;
+            color: #FFFFFF;
+            border: 1px solid #FFFFFF;
+            padding: 10px 20px;
+            font-family: 'Space Mono', monospace;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-weight: bold;
+        }
+
+        #audio-recorder-widget button:hover {
+            background-color: #333;
+        }
+
+        #audio-recorder-widget button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            border-color: #555;
+            color: #555;
+        }
+
+        #audio-recorder-widget button.btn-record {
+            border-color: #FF0000;
+            color: #FF0000;
+        }
+
+        #audio-recorder-widget button.btn-record.recording {
+            background-color: #FF0000;
+            color: #000000;
+            animation: pulse 1.5s infinite;
+        }
+
+        #audio-recorder-widget .track-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        #audio-recorder-widget .track {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            background-color: #0a0a0a;
+            border: 1px solid #333;
+            padding: 15px;
+            flex-wrap: wrap;
+        }
+
+        #audio-recorder-widget .track-header {
+            font-weight: bold;
+            min-width: 80px;
+            color: #FF0000;
+        }
+
+        #audio-recorder-widget .track-controls {
+            flex-grow: 1;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        #audio-recorder-widget select {
+            background-color: #000000;
+            color: #FFFFFF;
+            border: 1px solid #555;
+            padding: 8px;
+            font-family: 'Space Mono', monospace;
+        }
+
+        #audio-recorder-widget .device-select {
+            width: 100%;
+            max-width: 250px;
+        }
+
+        #audio-recorder-widget .channel-select {
+            width: 80px;
+        }
+
+        #audio-recorder-widget .track-status {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: #333;
+            border: 1px solid #555;
+        }
+
+        #audio-recorder-widget .track-status.active {
+            background-color: #FF0000;
+            box-shadow: 0 0 5px #FF0000;
+        }
+
+        #audio-recorder-widget .btn-arm {
+            min-width: 80px;
+        }
+
+        #audio-recorder-widget .btn-arm.armed {
+            background-color: #FF0000;
+            color: #000000;
+            border-color: #FF0000;
+        }
+
+        #audio-recorder-widget .visualizer {
+            width: 100px;
+            height: 30px;
+            background: #111;
+            border: 1px solid #333;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #audio-recorder-widget .visualizer-bar {
+            height: 100%;
+            width: 0%;
+            background-color: #FFFFFF;
+            transition: width 0.05s linear;
+        }
+
+        #audio-recorder-widget .visualizer-bar.clipping {
+            background-color: #FF0000;
+        }
+
+        #audio-recorder-widget .error-message {
+            color: #FF0000;
+            margin-top: 10px;
+            border: 1px solid #FF0000;
+            padding: 10px;
+            display: none;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        @media (max-width: 700px) {
+            #audio-recorder-widget .track {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            #audio-recorder-widget .track-controls {
+                flex-wrap: wrap;
+                width: 100%;
+            }
+            #audio-recorder-widget .device-select {
+                max-width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Widget Container -->
+    <div id="audio-recorder-widget">
+        <h2>4-Track Recorder</h2>
+        
+        <div class="controls-global">
+            <button id="master-record-btn" class="btn-record">Record All Armed</button>
+            <button id="master-stop-btn" disabled>Stop</button>
+            <button id="master-export-btn" disabled>Export Tracks</button>
+        </div>
+
+        <div id="error-display" class="error-message"></div>
+
+        <div class="track-list" id="track-container">
+            <!-- Tracks will be generated by JS -->
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // Configuration
+            const TRACK_COUNT = 4;
+            const MAX_CHANNELS = 8;
+            const tracks = [];
+            let isRecording = false;
+            
+            // Global Audio Context & Device Cache
+            let audioContext;
+            // Map: deviceId -> { stream, sourceNode, splitterNode, refCount }
+            const activeStreams = new Map();
+
+            const container = document.getElementById('track-container');
+            const recordBtn = document.getElementById('master-record-btn');
+            const stopBtn = document.getElementById('master-stop-btn');
+            const exportBtn = document.getElementById('master-export-btn');
+            const errorDisplay = document.getElementById('error-display');
+
+            // Initialize AudioContext on user interaction
+            function getAudioContext() {
+                if (!audioContext) {
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioContext.state === 'suspended') {
+                    audioContext.resume();
+                }
+                return audioContext;
+            }
+
+            // Error Helper
+            function showError(msg) {
+                errorDisplay.textContent = "Error: " + msg;
+                errorDisplay.style.display = 'block';
+                console.error(msg);
+            }
+
+            function clearError() {
+                errorDisplay.style.display = 'none';
+                errorDisplay.textContent = '';
+            }
+
+            // Create Track UI
+            function createTrackUI(index) {
+                const div = document.createElement('div');
+                div.className = 'track';
+                
+                // Create Channel Options
+                let channelOptions = '';
+                for(let c=1; c<=MAX_CHANNELS; c++) {
+                    channelOptions += `<option value="${c-1}">Ch ${c}</option>`;
+                }
+
+                div.innerHTML = `
+                    <div class="track-header">TRACK ${index + 1}</div>
+                    <div class="track-controls">
+                        <select class="device-select" id="device-select-${index}">
+                            <option value="">Select Input Device...</option>
+                        </select>
+                        <select class="channel-select" id="channel-select-${index}">
+                            ${channelOptions}
+                        </select>
+                        <button class="btn-arm" id="arm-btn-${index}">ARM</button>
+                        <div class="track-status" id="status-${index}"></div>
+                        <div class="visualizer">
+                            <div class="visualizer-bar" id="meter-${index}"></div>
+                        </div>
+                        <span id="duration-${index}" style="font-size: 0.8em; min-width: 50px;">00:00</span>
+                    </div>
+                `;
+                container.appendChild(div);
+
+                return {
+                    id: index,
+                    deviceSelect: div.querySelector(`#device-select-${index}`),
+                    channelSelect: div.querySelector(`#channel-select-${index}`),
+                    armBtn: div.querySelector(`#arm-btn-${index}`),
+                    statusDot: div.querySelector(`#status-${index}`),
+                    meter: div.querySelector(`#meter-${index}`),
+                    timer: div.querySelector(`#duration-${index}`),
+                    isArmed: false,
+                    // WebAudio Nodes
+                    mediaStreamDestination: null, // The mixed stream for this track (mono)
+                    analyser: null,
+                    // Recorder
+                    mediaRecorder: null,
+                    chunks: [],
+                    animationFrame: null,
+                    currentDeviceId: null
+                };
+            }
+
+            // Setup Tracks
+            for (let i = 0; i < TRACK_COUNT; i++) {
+                const track = createTrackUI(i);
+                
+                // Set default channel selections (1, 2, 3, 4)
+                track.channelSelect.value = i % MAX_CHANNELS;
+
+                track.armBtn.addEventListener('click', () => {
+                    track.isArmed = !track.isArmed;
+                    track.armBtn.classList.toggle('armed', track.isArmed);
+                    track.statusDot.classList.toggle('active', track.isArmed);
+                    
+                    if (track.isArmed) {
+                        track.armBtn.textContent = "ARMED";
+                        connectTrackAudio(track);
+                    } else {
+                        track.armBtn.textContent = "ARM";
+                        disconnectTrackAudio(track);
+                    }
+                });
+
+                const reConnect = () => {
+                    if (track.isArmed) {
+                        disconnectTrackAudio(track);
+                        connectTrackAudio(track);
+                    }
+                };
+
+                track.deviceSelect.addEventListener('change', reConnect);
+                track.channelSelect.addEventListener('change', reConnect);
+
+                tracks.push(track);
+            }
+
+            // Populate Device List
+            async function populateDeviceList() {
+                try {
+                    await navigator.mediaDevices.getUserMedia({ audio: true }); // Request perm
+                    const devices = await navigator.mediaDevices.enumerateDevices();
+                    const audioInputs = devices.filter(device => device.kind === 'audioinput');
+
+                    tracks.forEach(track => {
+                        while (track.deviceSelect.options.length > 1) {
+                            track.deviceSelect.remove(1);
+                        }
+                        
+                        audioInputs.forEach(device => {
+                            const option = document.createElement('option');
+                            option.value = device.deviceId;
+                            option.text = device.label || `Microphone ${device.deviceId.substr(0,5)}...`;
+                            track.deviceSelect.appendChild(option);
+                        });
+                    });
+                } catch (err) {
+                    showError("Could not access devices. Please ensure permissions are granted.");
+                }
+            }
+            
+            populateDeviceList();
+
+            // Core Audio Routing Logic
+            async function getDeviceStream(deviceId) {
+                if (activeStreams.has(deviceId)) {
+                    const data = activeStreams.get(deviceId);
+                    data.refCount++;
+                    return data;
+                }
+
+                // Create new stream
+                // We ask for high channel count to support interfaces
+                const constraints = {
+                    audio: {
+                        deviceId: { exact: deviceId },
+                        channelCount: { ideal: 8, min: 1 }, // Try to get max channels
+                        echoCancellation: false,
+                        autoGainControl: false,
+                        noiseSuppression: false
+                    }
+                };
+
+                const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                const ctx = getAudioContext();
+                const sourceNode = ctx.createMediaStreamSource(stream);
+                const splitterNode = ctx.createChannelSplitter(8); // Split up to 8
+                sourceNode.connect(splitterNode);
+
+                const data = {
+                    stream: stream,
+                    sourceNode: sourceNode,
+                    splitterNode: splitterNode,
+                    refCount: 1
+                };
+                activeStreams.set(deviceId, data);
+                return data;
+            }
+
+            function releaseDeviceStream(deviceId) {
+                if (!deviceId || !activeStreams.has(deviceId)) return;
+                
+                const data = activeStreams.get(deviceId);
+                data.refCount--;
+                
+                if (data.refCount <= 0) {
+                    data.stream.getTracks().forEach(t => t.stop());
+                    data.sourceNode.disconnect();
+                    data.splitterNode.disconnect();
+                    activeStreams.delete(deviceId);
+                }
+            }
+
+            async function connectTrackAudio(track) {
+                const deviceId = track.deviceSelect.value;
+                if (!deviceId) return; // Can't arm without device
+
+                track.currentDeviceId = deviceId;
+                const channelIndex = parseInt(track.channelSelect.value, 10);
+
+                try {
+                    const deviceData = await getDeviceStream(deviceId);
+                    const ctx = getAudioContext();
+
+                    // Create destination for this track (this is what we record)
+                    track.mediaStreamDestination = ctx.createMediaStreamDestination();
+                    
+                    // Route specific channel -> Track Destination
+                    // Connect split channel (index) to destination (index 0 - mono)
+                    try {
+                        deviceData.splitterNode.connect(track.mediaStreamDestination, channelIndex, 0);
+                    } catch(e) {
+                         // Fallback: if channel doesn't exist, connect channel 0
+                         console.warn(`Channel ${channelIndex} unavailable, defaulting to 0`);
+                         deviceData.splitterNode.connect(track.mediaStreamDestination, 0, 0);
+                    }
+
+                    // Setup Visualizer from the destination (so we see what we record)
+                    track.analyser = ctx.createAnalyser();
+                    track.analyser.fftSize = 32;
+                    track.mediaStreamDestination.connect(track.analyser);
+                    
+                    visualize(track);
+
+                } catch (err) {
+                    showError(`Failed to connect Track ${track.id + 1}: ${err.message}`);
+                    track.isArmed = false;
+                    track.armBtn.classList.remove('armed');
+                }
+            }
+
+            function disconnectTrackAudio(track) {
+                if (track.mediaStreamDestination) {
+                    // We can't easily disconnect a specific connection from the splitter without knowing the exact graph,
+                    // but we can release the device reference.
+                    // WebAudio 'disconnect' is a bit nuclear, but since we use a shared splitter, we must be careful.
+                    // Actually, disconnecting the splitter is bad if others use it.
+                    // But we *can* just stop the visualizer and release the ref.
+                    // The connection will effectively be garbage collected or ignored if we destroy the local nodes?
+                    // Proper way: store the connection? No, WebAPI is stateless on connections.
+                    // Workaround: We rely on the GainNode or just unplugging the destination if we had an intermediate node.
+                    // For now, simpler: Release device.
+                }
+
+                // Stop Visualizer
+                if (track.animationFrame) {
+                    cancelAnimationFrame(track.animationFrame);
+                    track.meter.style.width = '0%';
+                }
+
+                releaseDeviceStream(track.currentDeviceId);
+                track.currentDeviceId = null;
+                track.mediaStreamDestination = null;
+            }
+
+            function visualize(track) {
+                const dataArray = new Uint8Array(track.analyser.frequencyBinCount);
+                function draw() {
+                    if (!track.isArmed) return;
+                    track.animationFrame = requestAnimationFrame(draw);
+                    track.analyser.getByteFrequencyData(dataArray);
+                    
+                    let sum = 0;
+                    for(let i = 0; i < dataArray.length; i++) sum += dataArray[i];
+                    const average = sum / dataArray.length;
+                    const percent = (average / 255) * 100;
+                    
+                    track.meter.style.width = Math.min(percent * 3, 100) + '%'; // x3 gain for visibility
+                    track.meter.classList.toggle('clipping', percent > 90);
+                }
+                draw();
+            }
+
+            // Master Record
+            recordBtn.addEventListener('click', () => {
+                clearError();
+                const armedTracks = tracks.filter(t => t.isArmed);
+                
+                if (armedTracks.length === 0) {
+                    showError("No tracks are armed!");
+                    return;
+                }
+
+                // Start recording
+                armedTracks.forEach(track => {
+                    if (!track.mediaStreamDestination) return;
+
+                    track.chunks = [];
+                    // Record the WebAudio destination stream
+                    const stream = track.mediaStreamDestination.stream;
+                    
+                    try {
+                        let options = { mimeType: 'audio/webm;codecs=opus' };
+                        if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+                            options = { mimeType: 'audio/webm' };
+                        }
+                        
+                        track.mediaRecorder = new MediaRecorder(stream, options);
+                        track.mediaRecorder.ondataavailable = (e) => {
+                            if (e.data.size > 0) track.chunks.push(e.data);
+                        };
+                        track.mediaRecorder.start();
+                    } catch (e) {
+                         showError(`Recorder init failed for Track ${track.id+1}`);
+                    }
+                });
+
+                isRecording = true;
+                recordBtn.textContent = "Recording...";
+                recordBtn.classList.add('recording');
+                recordBtn.disabled = true;
+                stopBtn.disabled = false;
+                exportBtn.disabled = true;
+                
+                // Timer
+                const startTime = Date.now();
+                window.recordingInterval = setInterval(() => {
+                    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+                    const mins = Math.floor(elapsed / 60).toString().padStart(2, '0');
+                    const secs = (elapsed % 60).toString().padStart(2, '0');
+                    armedTracks.forEach(t => t.timer.textContent = `${mins}:${secs}`);
+                }, 1000);
+            });
+
+            // Master Stop
+            stopBtn.addEventListener('click', () => {
+                isRecording = false;
+                recordBtn.textContent = "Record All Armed";
+                recordBtn.classList.remove('recording');
+                recordBtn.disabled = false;
+                stopBtn.disabled = true;
+                exportBtn.disabled = false;
+                clearInterval(window.recordingInterval);
+
+                tracks.forEach(track => {
+                    if (track.mediaRecorder && track.mediaRecorder.state !== 'inactive') {
+                        track.mediaRecorder.stop();
+                    }
+                });
+            });
+
+            // Master Export
+            exportBtn.addEventListener('click', () => {
+                tracks.forEach((track, index) => {
+                    if (track.chunks.length > 0) {
+                        const blob = new Blob(track.chunks, { type: 'audio/webm' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.style.display = 'none';
+                        a.href = url;
+                        const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+                        a.download = `track-${index + 1}-ch${parseInt(track.channelSelect.value)+1}-${timestamp}.webm`;
+                        document.body.appendChild(a);
+                        a.click();
+                        setTimeout(() => window.URL.revokeObjectURL(url), 100);
+                    }
+                });
+            });
+
+        })();
+    </script>
+</body>
+</html>

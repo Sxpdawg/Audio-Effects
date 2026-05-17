@@ -1,0 +1,286 @@
+<div id="mdb-tuner-isolated-wrap">
+    <div class="mdb-inner">
+        <div class="mdb-header">
+            <h2 class="mdb-title">
+                CHROMATIC TUNER
+                <span id="tunerStatus">OFFLINE</span>
+            </h2>
+        </div>
+
+        <button id="mdbInitTuner" onclick="initMDBTuner()">INITIALIZE MICROPHONE</button>
+        
+        <div id="mdbTunerUI" style="display:none;">
+            <div class="mdb-note-display">
+                <span id="mdbNote">--</span>
+            </div>
+
+            <div class="mdb-meter-wrap">
+                <div class="mdb-meter-bg">
+                    <div class="mdb-center-line"></div>
+                </div>
+                <div id="mdbNeedle" class="mdb-needle"></div>
+                <div class="mdb-meter-labels">
+                    <span>FLAT</span>
+                    <span>SHARP</span>
+                </div>
+            </div>
+
+            <div class="mdb-readout">
+                <div>FREQ: <span id="mdbFreq">0.00</span> Hz</div>
+                <div>DETUNE: <span id="mdbCents">0</span> cents</div>
+            </div>
+        </div>
+
+        <div class="mdb-footer">mixindabox</div>
+    </div>
+
+    <style>
+        /* BRANDED ISOLATION */
+        #mdb-tuner-isolated-wrap, #mdb-tuner-isolated-wrap * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            border-radius: 0 !important;
+        }
+
+        #mdb-tuner-isolated-wrap {
+            width: 100%;
+            max-width: 500px;
+            margin: 20px auto;
+            background: #000000;
+            color: #FFFFFF;
+            font-family: 'Space Mono', monospace;
+            border: 2px solid #FFFFFF;
+            display: block;
+            clear: both;
+        }
+
+        .mdb-inner { padding: 2rem; text-align: center; }
+
+        .mdb-title {
+            text-transform: uppercase;
+            border-bottom: 2px solid #FF0000;
+            padding-bottom: 10px;
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-between;
+            letter-spacing: 2px;
+            font-size: 1.1rem;
+        }
+
+        #mdbInitTuner {
+            width: 100%;
+            padding: 25px;
+            background: #FF0000;
+            color: #FFFFFF;
+            border: none;
+            font-family: 'Space Mono';
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        /* NOTE DISPLAY */
+        .mdb-note-display {
+            font-size: 6rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+            height: 120px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #FFFFFF;
+        }
+
+        /* TUNING METER */
+        .mdb-meter-wrap {
+            position: relative;
+            width: 100%;
+            height: 60px;
+            margin: 20px 0;
+            overflow: hidden;
+        }
+
+        .mdb-meter-bg {
+            width: 100%;
+            height: 4px;
+            background: #222;
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .mdb-center-line {
+            position: absolute;
+            left: 50%;
+            top: -10px;
+            height: 24px;
+            width: 4px;
+            background: #FFFFFF;
+            transform: translateX(-50%);
+        }
+
+        .mdb-needle {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            height: 40px;
+            width: 4px;
+            background: #FF0000;
+            transform: translate(-50%, -50%);
+            transition: left 0.1s ease-out;
+            box-shadow: 0 0 10px #FF0000;
+        }
+
+        .mdb-meter-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.7rem;
+            color: #444;
+            margin-top: 45px;
+        }
+
+        .mdb-readout {
+            display: flex;
+            justify-content: space-around;
+            background: #111;
+            padding: 15px;
+            border: 1px solid #222;
+            font-size: 0.8rem;
+            margin-top: 20px;
+        }
+
+        .mdb-readout span { color: #FF0000; font-weight: bold; }
+
+        .mdb-footer {
+            margin-top: 30px;
+            padding-top: 15px;
+            border-top: 1px solid #222;
+            text-align: center;
+            font-weight: bold;
+            letter-spacing: 4px;
+            text-transform: lowercase;
+            font-size: 1rem;
+        }
+    </style>
+
+    <script>
+        (function() {
+            let audioCtx;
+            let analyser;
+            let microphone;
+            let buffer;
+            const noteStrings = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+            window.initMDBTuner = async function() {
+                try {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    
+                    document.getElementById('mdbInitTuner').style.display = 'none';
+                    document.getElementById('mdbTunerUI').style.display = 'block';
+                    document.getElementById('tunerStatus').innerText = 'LISTENING';
+                    document.getElementById('tunerStatus').style.color = '#00FF00';
+
+                    analyser = audioCtx.createAnalyser();
+                    analyser.fftSize = 2048;
+                    buffer = new Float32Array(analyser.fftSize);
+                    
+                    microphone = audioCtx.createMediaStreamSource(stream);
+                    microphone.connect(analyser);
+                    
+                    updateTuner();
+                } catch (err) {
+                    alert("Microphone access denied or not supported.");
+                    console.error(err);
+                }
+            };
+
+            function updateTuner() {
+                analyser.getFloatTimeDomainData(buffer);
+                const pitch = autoCorrelate(buffer, audioCtx.sampleRate);
+
+                if (pitch !== -1) {
+                    const note = noteFromPitch(pitch);
+                    const detune = centsOffFromPitch(pitch, note);
+                    
+                    document.getElementById('mdbNote').innerText = noteStrings[note % 12];
+                    document.getElementById('mdbFreq').innerText = pitch.toFixed(2);
+                    document.getElementById('mdbCents').innerText = (detune > 0 ? "+" : "") + Math.round(detune);
+                    
+                    // Update Needle Position (center is 50%, range is -50 to 50 cents)
+                    let position = 50 + (detune); 
+                    if (position < 0) position = 0;
+                    if (position > 100) position = 100;
+                    document.getElementById('mdbNeedle').style.left = position + "%";
+                    
+                    // Color the note based on accuracy
+                    if (Math.abs(detune) < 5) {
+                        document.getElementById('mdbNote').style.color = "#00FF00"; // In tune
+                    } else {
+                        document.getElementById('mdbNote').style.color = "#FFFFFF";
+                    }
+                }
+
+                requestAnimationFrame(updateTuner);
+            }
+
+            function autoCorrelate(buf, sampleRate) {
+                let SIZE = buf.length;
+                let rms = 0;
+
+                for (let i = 0; i < SIZE; i++) {
+                    const val = buf[i];
+                    rms += val * val;
+                }
+                rms = Math.sqrt(rms / SIZE);
+                if (rms < 0.01) return -1; // Too quiet
+
+                let r1 = 0, r2 = SIZE - 1, thres = 0.2;
+                for (let i = 0; i < SIZE / 2; i++) {
+                    if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+                }
+                for (let i = 1; i < SIZE / 2; i++) {
+                    if (Math.abs(buf[SIZE - i]) < thres) { r2 = SIZE - i; break; }
+                }
+
+                buf = buf.slice(r1, r2);
+                SIZE = buf.length;
+
+                let c = new Float32Array(SIZE);
+                for (let i = 0; i < SIZE; i++) {
+                    for (let j = 0; j < SIZE - i; j++) {
+                        c[i] = c[i] + buf[j] * buf[j + i];
+                    }
+                }
+
+                let d = 0;
+                while (c[d] > c[d + 1]) d++;
+                let maxval = -1, maxpos = -1;
+                for (let i = d; i < SIZE; i++) {
+                    if (c[i] > maxval) {
+                        maxval = c[i];
+                        maxpos = i;
+                    }
+                }
+                let T0 = maxpos;
+
+                return sampleRate / T0;
+            }
+
+            function noteFromPitch(frequency) {
+                const noteNum = 12 * (Math.log(frequency / 444) / Math.log(2));
+                return Math.round(noteNum) + 69;
+            }
+
+            function frequencyFromNoteNumber(note) {
+                return 440 * Math.pow(2, (note - 69) / 12);
+            }
+
+            function centsOffFromPitch(frequency, note) {
+                return Math.floor(1200 * Math.log(frequency / frequencyFromNoteNumber(note)) / Math.log(2));
+            }
+        })();
+    </script>
+</div>

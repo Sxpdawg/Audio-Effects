@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Metronome</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #101010;
+            --surface-color: #1d1d1d;
+            --primary-text: #e0e0e0;
+            --accent-color: #ff0000;
+            --off-white: #ccc;
+        }
+
+        #metronome-app {
+            background-color: var(--surface-color);
+            border: 2px solid var(--accent-color);
+            padding: 2rem 3rem;
+            margin: 2rem auto;
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+            font-family: 'Space Mono', monospace;
+            color: var(--primary-text);
+        }
+
+        #metronome-app .display-area {
+            margin-bottom: 2rem;
+        }
+
+        #metronome-app #visual-indicator {
+            width: 40px;
+            height: 40px;
+            margin: 0 auto 1.5rem auto;
+            border-radius: 50%;
+            background-color: #333;
+            transition: background-color 0.05s ease-in-out;
+            border: 2px solid #444;
+        }
+        #metronome-app #visual-indicator.beat { background-color: var(--off-white); border-color: var(--off-white); }
+        #metronome-app #visual-indicator.downbeat { background-color: var(--accent-color); border-color: var(--accent-color); }
+
+        #metronome-app #bpm-display {
+            font-size: 5rem;
+            font-weight: 700;
+            line-height: 1;
+        }
+
+        #metronome-app .bpm-label {
+            font-size: 1rem;
+            color: #888;
+        }
+
+        #metronome-app .controls-area {
+            margin-bottom: 2rem;
+        }
+
+        #metronome-app #tempo-slider {
+            width: 100%;
+            margin: 1rem 0;
+            cursor: pointer;
+        }
+
+        #metronome-app #start-stop-btn {
+            width: 100%;
+            padding: 1rem;
+            background-color: var(--accent-color);
+            color: var(--primary-text);
+            border: none;
+            font-family: inherit;
+            font-size: 1.5rem;
+            font-weight: 700;
+            cursor: pointer;
+            margin-bottom: 1.5rem;
+        }
+
+        #metronome-app .time-signature-area {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        #metronome-app .ts-btn {
+            background: none;
+            border: 1px solid #555;
+            color: var(--off-white);
+            font-family: inherit;
+            font-size: 1rem;
+            padding: 10px 15px;
+            cursor: pointer;
+        }
+
+        #metronome-app .ts-btn.active {
+            background-color: var(--accent-color);
+            border-color: var(--accent-color);
+        }
+    </style>
+</head>
+<body>
+
+<div id="metronome-app">
+    <div class="display-area">
+        <div id="visual-indicator"></div>
+        <div id="bpm-display">120</div>
+        <div class="bpm-label">BPM</div>
+    </div>
+
+    <div class="controls-area">
+        <input type="range" id="tempo-slider" min="40" max="240" value="120">
+        <button id="start-stop-btn">START</button>
+    </div>
+
+    <div class="time-signature-area">
+        <button class="ts-btn active" data-beats="4">4/4</button>
+        <button class="ts-btn" data-beats="3">3/4</button>
+        <button class="ts-btn" data-beats="2">2/4</button>
+        <button class="ts-btn" data-beats="6">6/8</button>
+    </div>
+</div>
+
+<script>
+    const Metronome = {
+        audioCtx: null,
+        isPlaying: false,
+        bpm: 120,
+        beatsPerMeasure: 4,
+        currentBeatInMeasure: 0,
+        nextNoteTime: 0.0,
+        scheduleAheadTime: 0.1, // seconds
+        schedulerTimerId: null,
+
+        init() {
+            this.ui.initDOMElements();
+            this.ui.addEventListeners();
+        },
+
+        start() {
+            if (this.isPlaying) return;
+
+            if (this.audioCtx === null) {
+                this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+
+            this.isPlaying = true;
+            this.currentBeatInMeasure = 0;
+            this.nextNoteTime = this.audioCtx.currentTime + 0.1;
+            this.schedulerTimerId = setInterval(() => this.scheduler(), 25);
+            
+            this.ui.updateStartButton(true);
+        },
+
+        stop() {
+            this.isPlaying = false;
+            clearInterval(this.schedulerTimerId);
+            this.ui.updateStartButton(false);
+            this.ui.updateVisualIndicator(false);
+        },
+
+        scheduler() {
+            while (this.nextNoteTime < this.audioCtx.currentTime + this.scheduleAheadTime) {
+                this.scheduleClick(this.nextNoteTime);
+                this.nextNote();
+            }
+        },
+
+        scheduleClick(time) {
+            const isDownbeat = this.currentBeatInMeasure % this.beatsPerMeasure === 0;
+            
+            const osc = this.audioCtx.createOscillator();
+            const gain = this.audioCtx.createGain();
+
+            osc.connect(gain);
+            gain.connect(this.audioCtx.destination);
+            
+            osc.frequency.value = isDownbeat ? 1200 : 800;
+            gain.gain.setValueAtTime(1, time);
+            gain.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
+
+            osc.start(time);
+            osc.stop(time + 0.05);
+            
+            // Schedule visual feedback slightly ahead to sync with audio
+            setTimeout(() => this.ui.updateVisualIndicator(true, isDownbeat), (time - this.audioCtx.currentTime) * 1000);
+        },
+
+        nextNote() {
+            const secondsPerBeat = 60.0 / this.bpm;
+            this.nextNoteTime += secondsPerBeat;
+            this.currentBeatInMeasure++;
+        },
+
+        ui: {
+            bpmDisplay: null,
+            tempoSlider: null,
+            startStopBtn: null,
+            tsButtons: null,
+            visualIndicator: null,
+
+            initDOMElements() {
+                this.bpmDisplay = document.getElementById('bpm-display');
+                this.tempoSlider = document.getElementById('tempo-slider');
+                this.startStopBtn = document.getElementById('start-stop-btn');
+                this.tsButtons = document.querySelectorAll('.ts-btn');
+                this.visualIndicator = document.getElementById('visual-indicator');
+            },
+
+            addEventListeners() {
+                this.startStopBtn.addEventListener('click', () => {
+                    if (Metronome.isPlaying) {
+                        Metronome.stop();
+                    } else {
+                        Metronome.start();
+                    }
+                });
+
+                this.tempoSlider.addEventListener('input', (e) => {
+                    Metronome.bpm = parseInt(e.target.value, 10);
+                    this.updateBPMDisplay();
+                });
+
+                this.tsButtons.forEach(button => {
+                    button.addEventListener('click', (e) => {
+                        this.tsButtons.forEach(btn => btn.classList.remove('active'));
+                        e.target.classList.add('active');
+                        Metronome.beatsPerMeasure = parseInt(e.target.dataset.beats, 10);
+                    });
+                });
+            },
+
+            updateBPMDisplay() {
+                this.bpmDisplay.textContent = Metronome.bpm;
+            },
+
+            updateStartButton(isPlaying) {
+                this.startStopBtn.textContent = isPlaying ? 'STOP' : 'START';
+            },
+
+            updateVisualIndicator(isBeating, isDownbeat = false) {
+                this.visualIndicator.classList.remove('beat', 'downbeat');
+                if (isBeating) {
+                    this.visualIndicator.classList.add(isDownbeat ? 'downbeat' : 'beat');
+                }
+            }
+        }
+    };
+
+    Metronome.init();
+</script>
+
+</body>
+</html>

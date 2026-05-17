@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>mixindabox | BPM Calculator</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* --- SCOPED BRANDING --- */
+        /* This wrapper ensures the background and font don't leak to your site header/footer */
+        .mixindabox-bpm-wrapper {
+            background-color: #000000;
+            color: #FFFFFF;
+            font-family: 'Space Mono', monospace;
+            padding: 40px 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .tool-container {
+            max-width: 600px;
+            width: 100%;
+            margin: 0 auto;
+            border: 2px solid #FFFFFF;
+            padding: 2.5rem;
+            background-color: #000000;
+            box-sizing: border-box;
+        }
+
+        /* Scoped typography to avoid messing with site-wide H2s */
+        .tool-container h2 {
+            text-transform: uppercase;
+            border-bottom: 2px solid #FF0000;
+            padding-bottom: 10px;
+            margin-top: 0;
+            letter-spacing: 3px;
+            font-size: 1.5rem;
+            color: #FFFFFF;
+            font-family: 'Space Mono', monospace;
+        }
+
+        .input-section {
+            margin: 2rem 0;
+            text-align: center;
+        }
+
+        /* Scoped labels */
+        .tool-container label {
+            display: block;
+            font-size: 0.8rem;
+            color: #888;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+
+        .bpm-input {
+            background: #111;
+            border: 2px solid #FF0000;
+            color: #FFFFFF;
+            font-family: 'Space Mono', monospace;
+            font-size: 3rem;
+            width: 180px;
+            text-align: center;
+            padding: 10px;
+            border-radius: 0;
+            outline: none;
+        }
+
+        /* --- RESULTS GRID --- */
+        .results-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 2rem;
+        }
+
+        .result-card {
+            border: 1px solid #333;
+            padding: 15px;
+            text-align: center;
+            background: #050505;
+        }
+
+        .note-type {
+            font-size: 0.7rem;
+            color: #FF0000;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+            display: block;
+        }
+
+        .ms-value {
+            font-size: 1.4rem;
+            font-weight: bold;
+        }
+
+        .unit {
+            font-size: 0.8rem;
+            color: #666;
+            margin-left: 4px;
+        }
+
+        /* --- TAPPING BUTTON --- */
+        .tap-btn {
+            background-color: #FFFFFF;
+            color: #000000;
+            border: none;
+            padding: 12px 20px;
+            cursor: pointer;
+            font-family: 'Space Mono', monospace;
+            text-transform: uppercase;
+            font-weight: bold;
+            border-radius: 0;
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        .tap-btn:active {
+            background-color: #FF0000;
+            color: #FFFFFF;
+        }
+
+        .tool-container .footer-tag {
+            margin-top: 30px;
+            font-size: 0.9rem;
+            text-align: center;
+            letter-spacing: 4px;
+            border-top: 1px solid #222;
+            padding-top: 20px;
+            color: #FFFFFF;
+            text-transform: lowercase;
+            border-bottom: none;
+        }
+
+        /* Responsive Mobile */
+        @media (max-width: 480px) {
+            .results-grid { grid-template-columns: 1fr; }
+            .tool-container { padding: 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="mixindabox-bpm-wrapper">
+    <div class="tool-container">
+        <h2>BPM & Delay</h2>
+        
+        <div class="input-section">
+            <label>Beats Per Minute</label>
+            <input type="number" value="120" id="bpmIn" class="bpm-input" oninput="calculate()">
+            <button class="tap-btn" onclick="tapTempo()">Tap Tempo</button>
+        </div>
+
+        <div class="results-grid">
+            <div class="result-card">
+                <span class="note-type">1/4 Note (Beat)</span>
+                <span class="ms-value" id="q-note">500</span><span class="unit">ms</span>
+            </div>
+            <div class="result-card">
+                <span class="note-type">1/8 Note</span>
+                <span class="ms-value" id="e-note">250</span><span class="unit">ms</span>
+            </div>
+            <div class="result-card">
+                <span class="note-type">1/16 Note</span>
+                <span class="ms-value" id="s-note">125</span><span class="unit">ms</span>
+            </div>
+            <div class="result-card">
+                <span class="note-type">1/8 Dotted</span>
+                <span class="ms-value" id="ed-note">375</span><span class="unit">ms</span>
+            </div>
+            <div class="result-card">
+                <span class="note-type">1/4 Triplet</span>
+                <span class="ms-value" id="qt-note">333</span><span class="unit">ms</span>
+            </div>
+            <div class="result-card">
+                <span class="note-type">Reverb Pre-Delay</span>
+                <span class="ms-value" id="pre-note">31</span><span class="unit">ms</span>
+            </div>
+        </div>
+
+        <div class="footer-tag">mixindabox</div>
+    </div>
+</div>
+
+<script>
+    const bpmInput = document.getElementById('bpmIn');
+    
+    let lastTap = 0;
+    let tapTimes = [];
+
+    function tapTempo() {
+        const now = Date.now();
+        if (lastTap > 0) {
+            const diff = now - lastTap;
+            if (diff > 2000) { 
+                tapTimes = [];
+            } else {
+                tapTimes.push(diff);
+                if (tapTimes.length > 4) tapTimes.shift();
+                const avg = tapTimes.reduce((a, b) => a + b) / tapTimes.length;
+                const bpm = Math.round(60000 / avg);
+                bpmInput.value = bpm;
+                calculate();
+            }
+        }
+        lastTap = now;
+    }
+
+    function calculate() {
+        const bpm = parseFloat(bpmInput.value) || 120;
+        if (bpm <= 0) return;
+
+        const quarter = 60000 / bpm;
+        
+        document.getElementById('q-note').innerText = Math.round(quarter);
+        document.getElementById('e-note').innerText = Math.round(quarter / 2);
+        document.getElementById('s-note').innerText = Math.round(quarter / 4);
+        document.getElementById('ed-note').innerText = Math.round((quarter / 2) * 1.5);
+        document.getElementById('qt-note').innerText = Math.round(quarter * 0.6667);
+        document.getElementById('pre-note').innerText = Math.round(quarter / 16);
+    }
+
+    calculate();
+</script>
+
+</body>
+</html>

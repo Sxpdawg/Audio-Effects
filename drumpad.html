@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>mixindabox | Beat Pad</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* --- BRANDING CORE --- */
+        body {
+            background-color: #000000;
+            color: #FFFFFF;
+            font-family: 'Space Mono', monospace;
+            padding: 40px 20px;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+        }
+
+        .tool-container {
+            max-width: 600px;
+            width: 100%;
+            border: 2px solid #FFFFFF;
+            padding: 2.5rem;
+            background-color: #000000;
+            border-radius: 0;
+        }
+
+        h2 {
+            text-transform: uppercase;
+            border-bottom: 2px solid #FF0000;
+            padding-bottom: 10px;
+            margin-top: 0;
+            letter-spacing: 3px;
+            font-size: 1.2rem;
+        }
+
+        /* --- CONTROL PANEL --- */
+        .pad-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            background: #111;
+            padding: 10px;
+            border: 1px solid #333;
+        }
+
+        .instruction {
+            font-size: 0.7rem;
+            color: #888;
+            text-transform: uppercase;
+        }
+
+        /* --- DRUM GRID --- */
+        .pad-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .pad {
+            aspect-ratio: 1/1;
+            background-color: #000;
+            border: 2px solid #FFFFFF;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.05s ease;
+            user-select: none;
+            position: relative;
+        }
+
+        .pad:active, .pad.active {
+            background-color: #FF0000;
+            border-color: #FF0000;
+            transform: scale(0.95);
+        }
+
+        .pad-key {
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        .pad-label {
+            font-size: 0.6rem;
+            text-transform: uppercase;
+            margin-top: 5px;
+            color: #888;
+        }
+
+        .pad.active .pad-label { color: #FFF; }
+
+        /* --- SELECTORS --- */
+        .sound-selector {
+            background: #000;
+            color: #FFF;
+            border: 1px solid #333;
+            font-family: 'Space Mono', monospace;
+            font-size: 0.7rem;
+            width: 100%;
+            margin-top: 10px;
+            border-radius: 0;
+            padding: 5px;
+        }
+
+        .footer-tag {
+            margin-top: 30px;
+            font-size: 1rem;
+            text-align: center;
+            letter-spacing: 5px;
+            border-top: 1px solid #222;
+            padding-top: 20px;
+            font-weight: bold;
+            text-transform: lowercase;
+        }
+
+        @media (max-width: 500px) {
+            .pad-grid { grid-template-columns: repeat(3, 1fr); }
+            .tool-container { padding: 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="tool-container">
+    <h2>Beat Studio / Pad</h2>
+    
+    <div class="pad-controls">
+        <span class="instruction">Use Keys: 1 2 3 4 / Q W E R / A S D F</span>
+        <button id="startAudio" style="background:#FF0000; color:white; border:none; padding:5px 10px; font-family:'Space Mono'; cursor:pointer;">START ENGINE</button>
+    </div>
+
+    <div class="pad-grid" id="drumGrid">
+        </div>
+
+    <p style="font-size: 0.6rem; color: #444; text-align: center;">NOTE: AUDIO ENGINE MUST BE STARTED TO PLAY SOUNDS DUE TO BROWSER SECURITY.</p>
+
+    <div class="footer-tag">mixindabox</div>
+</div>
+
+<script>
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const drumGrid = document.getElementById('drumGrid');
+    const startBtn = document.getElementById('startAudio');
+
+    const keyMap = ['1','2','3','4','Q','W','E','R','A','S','D','F'];
+    const defaultLabels = ['Kick', 'Snare', 'Clap', 'Hat Close', 'Hat Open', 'Tom L', 'Tom H', 'Perc', 'Rim', 'Cymbal', 'Snap', 'Sub'];
+
+    // --- SYNTHESIZED SOUND ENGINE ---
+    // In a real app, you'd replace these with: 
+    // const audio = new Audio('path/to/sample.wav'); audio.play();
+
+    function playSound(type) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        const now = audioCtx.currentTime;
+
+        if (type === 'Kick') {
+            osc.frequency.setValueAtTime(150, now);
+            osc.frequency.exponentialRampToValueAtTime(0.01, now + 0.5);
+            gain.gain.setValueAtTime(1, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+            osc.start(now);
+            osc.stop(now + 0.5);
+        } 
+        else if (type.includes('Snare') || type.includes('Clap')) {
+            // White noise burst for snare/claps
+            const bufferSize = audioCtx.sampleRate * 0.2;
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+            
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+            const noiseFilter = audioCtx.createBiquadFilter();
+            noiseFilter.type = 'highpass';
+            noiseFilter.frequency.value = 1000;
+            noise.connect(noiseFilter);
+            noiseFilter.connect(gain);
+            
+            gain.gain.setValueAtTime(0.8, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+            noise.start(now);
+            noise.stop(now + 0.2);
+        }
+        else if (type.includes('Hat')) {
+            const bufferSize = audioCtx.sampleRate * 0.05;
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+            
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+            const noiseFilter = audioCtx.createBiquadFilter();
+            noiseFilter.type = 'highpass';
+            noiseFilter.frequency.value = 7000;
+            noise.connect(noiseFilter);
+            noiseFilter.connect(gain);
+            
+            gain.gain.setValueAtTime(0.3, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+            noise.start(now);
+        }
+        else {
+            // Generic synth beep for others
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(200 + (Math.random() * 400), now);
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+            osc.start(now);
+            osc.stop(now + 0.1);
+        }
+    }
+
+    // --- SETUP GRID ---
+    keyMap.forEach((key, i) => {
+        const pad = document.createElement('div');
+        pad.className = 'pad';
+        pad.id = `pad-${key}`;
+        pad.innerHTML = `
+            <span class="pad-key">${key}</span>
+            <span class="pad-label">${defaultLabels[i]}</span>
+        `;
+        
+        pad.addEventListener('mousedown', () => triggerPad(key, defaultLabels[i]));
+        drumGrid.appendChild(pad);
+    });
+
+    function triggerPad(key, type) {
+        const pad = document.getElementById(`pad-${key}`);
+        if (pad) {
+            pad.classList.add('active');
+            setTimeout(() => pad.classList.remove('active'), 100);
+            playSound(type);
+        }
+    }
+
+    // --- KEY LISTENERS ---
+    window.addEventListener('keydown', (e) => {
+        const key = e.key.toUpperCase();
+        if (keyMap.includes(key)) {
+            const index = keyMap.indexOf(key);
+            triggerPad(key, defaultLabels[index]);
+        }
+    });
+
+    startBtn.addEventListener('click', () => {
+        audioCtx.resume();
+        startBtn.innerText = "ENGINE ONLINE";
+        startBtn.style.background = "#00FF00";
+    });
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,299 @@
+<div id="mdb-dj-sync-wrap">
+    <div class="mdb-inner">
+        <div class="mdb-header">
+            <h2 class="mdb-title">PRO SYNC MIXER <span id="djStatus">OFFLINE</span></h2>
+        </div>
+
+        <button id="mdbInitDJ" onclick="initMDBDJ()">INITIALIZE SYNC ENGINE</button>
+        
+        <div id="mdbDJControls" style="display:none;">
+            <div class="mdb-mixer-unit">
+                <div class="mdb-crossfader-wrap">
+                    <label>CROSSFADER</label>
+                    <input type="range" id="crossfader" min="-1" max="1" step="0.01" value="0" oninput="updateCrossfade(this.value)">
+                </div>
+            </div>
+
+            <div class="mdb-decks-container">
+                <div class="mdb-deck">
+                    <div class="mdb-deck-header">
+                        <div class="mdb-deck-label">DECK A</div>
+                        <div class="mdb-bpm-display">BPM: <span id="bpm-val-A">---</span></div>
+                    </div>
+                    
+                    <canvas id="viz-A" class="mdb-viz"></canvas>
+                    
+                    <div class="mdb-mixer-strip">
+                        <div class="mdb-vol-col">
+                            <label>VOL</label>
+                            <input type="range" class="v-fader" min="0" max="1" step="0.01" value="0.8" oninput="updateVolume('A', this.value)">
+                        </div>
+                        <div class="mdb-eq-strip">
+                            <div class="fader-group"><label>HI</label><input type="range" class="v-fader small" min="-20" max="10" value="0" oninput="updateEQ('A', 'hi', this.value)"></div>
+                            <div class="fader-group"><label>MID</label><input type="range" class="v-fader small" min="-20" max="10" value="0" oninput="updateEQ('A', 'mid', this.value)"></div>
+                            <div class="fader-group"><label>LOW</label><input type="range" class="v-fader small" min="-20" max="10" value="0" oninput="updateEQ('A', 'low', this.value)"></div>
+                        </div>
+                    </div>
+
+                    <div class="mdb-filter-unit">
+                        <label>FILTER (LPF / HPF)</label>
+                        <input type="range" min="-1" max="1" step="0.01" value="0" oninput="updateFilter('A', this.value)">
+                    </div>
+
+                    <div class="mdb-fx-row">
+                        <button id="verb-A" class="fx-btn" onclick="toggleFX('A', 'reverb')">REVERB</button>
+                        <button id="delay-A" class="fx-btn" onclick="toggleFX('A', 'delay')">DELAY</button>
+                    </div>
+
+                    <div class="mdb-transport-row">
+                        <button class="dj-btn" id="play-A" onclick="toggleDeck('A')">PLAY</button>
+                        <button class="sync-btn" onclick="syncDecks('A', 'B')">SYNC</button>
+                    </div>
+                    
+                    <div class="mdb-pitch-unit">
+                        <label>PITCH: <span id="p-val-A">0.00</span>%</label>
+                        <input type="range" min="0.8" max="1.2" step="0.001" value="1" id="pitch-A" oninput="updatePitch('A', this.value)">
+                    </div>
+
+                    <input type="file" class="mdb-file-load" onchange="loadTrack(event, 'A')" accept="audio/*">
+                </div>
+
+                <div class="mdb-deck">
+                    <div class="mdb-deck-header">
+                        <div class="mdb-deck-label">DECK B</div>
+                        <div class="mdb-bpm-display">BPM: <span id="bpm-val-B">---</span></div>
+                    </div>
+
+                    <canvas id="viz-B" class="mdb-viz"></canvas>
+
+                    <div class="mdb-mixer-strip">
+                        <div class="mdb-vol-col">
+                            <label>VOL</label>
+                            <input type="range" class="v-fader" min="0" max="1" step="0.01" value="0.8" oninput="updateVolume('B', this.value)">
+                        </div>
+                        <div class="mdb-eq-strip">
+                            <div class="fader-group"><label>HI</label><input type="range" class="v-fader small" min="-20" max="10" value="0" oninput="updateEQ('B', 'hi', this.value)"></div>
+                            <div class="fader-group"><label>MID</label><input type="range" class="v-fader small" min="-20" max="10" value="0" oninput="updateEQ('B', 'mid', this.value)"></div>
+                            <div class="fader-group"><label>LOW</label><input type="range" class="v-fader small" min="-20" max="10" value="0" oninput="updateEQ('B', 'low', this.value)"></div>
+                        </div>
+                    </div>
+
+                    <div class="mdb-filter-unit">
+                        <label>FILTER (LPF / HPF)</label>
+                        <input type="range" min="-1" max="1" step="0.01" value="0" oninput="updateFilter('B', this.value)">
+                    </div>
+
+                    <div class="mdb-fx-row">
+                        <button id="verb-B" class="fx-btn" onclick="toggleFX('B', 'reverb')">REVERB</button>
+                        <button id="delay-B" class="fx-btn" onclick="toggleFX('B', 'delay')">DELAY</button>
+                    </div>
+
+                    <div class="mdb-transport-row">
+                        <button class="dj-btn" id="play-B" onclick="toggleDeck('B')">PLAY</button>
+                        <button class="sync-btn" onclick="syncDecks('B', 'A')">SYNC</button>
+                    </div>
+
+                    <div class="mdb-pitch-unit">
+                        <label>PITCH: <span id="p-val-B">0.00</span>%</label>
+                        <input type="range" min="0.8" max="1.2" step="0.001" value="1" id="pitch-B" oninput="updatePitch('B', this.value)">
+                    </div>
+
+                    <input type="file" class="mdb-file-load" onchange="loadTrack(event, 'B')" accept="audio/*">
+                </div>
+            </div>
+        </div>
+        <div class="mdb-footer">mixindabox</div>
+    </div>
+
+    <style>
+        #mdb-dj-sync-wrap, #mdb-dj-sync-wrap * { box-sizing: border-box; margin: 0; padding: 0; border-radius: 0 !important; }
+        #mdb-dj-sync-wrap { width: 100%; max-width: 1000px; margin: 20px auto; background: #000; color: #fff; font-family: 'Space Mono', monospace; border: 2px solid #fff; }
+        .mdb-inner { padding: 2rem; }
+        .mdb-title { text-transform: uppercase; border-bottom: 2px solid #FF0000; padding-bottom: 10px; margin-bottom: 20px; display: flex; justify-content: space-between; letter-spacing: 2px; }
+        #mdbInitDJ { width: 100%; padding: 25px; background: #FF0000; color: #fff; border: none; font-family: 'Space Mono'; font-weight: bold; cursor: pointer; text-transform: uppercase; }
+        .mdb-mixer-unit { background: #111; padding: 15px; border: 1px solid #333; margin-bottom: 20px; text-align: center; }
+        #crossfader { width: 50%; accent-color: #FF0000; cursor: pointer; }
+        .mdb-decks-container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .mdb-deck { background: #050505; border: 1px solid #333; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+        .mdb-deck-header { display: flex; justify-content: space-between; align-items: center; border-left: 3px solid #FF0000; padding-left: 10px; }
+        .mdb-deck-label { font-size: 0.8rem; font-weight: bold; color: #FF0000; }
+        .mdb-bpm-display { font-size: 0.9rem; font-weight: bold; color: #fff; background: #222; padding: 2px 8px; border: 1px solid #444; }
+        .mdb-viz { width: 100%; height: 60px; background: #000; border: 1px solid #222; }
+        .mdb-mixer-strip { display: flex; gap: 15px; background: #111; padding: 10px; border: 1px solid #222; }
+        .mdb-vol-col { display: flex; flex-direction: column; align-items: center; gap: 5px; border-right: 1px solid #333; padding-right: 10px; }
+        .mdb-eq-strip { flex-grow: 1; display: flex; justify-content: space-around; }
+        .fader-group { display: flex; flex-direction: column; align-items: center; }
+        .v-fader { -webkit-appearance: slider-vertical; width: 10px; height: 100px; accent-color: #FF0000; }
+        .v-fader.small { height: 70px; }
+        .mdb-filter-unit { background: #111; padding: 8px; border: 1px solid #222; text-align: center; }
+        .mdb-filter-unit label { font-size: 0.55rem; color: #888; display: block; margin-bottom: 5px; }
+        .mdb-filter-unit input { width: 100%; accent-color: #FF0000; }
+        .mdb-fx-row { display: flex; gap: 10px; }
+        .fx-btn { flex: 1; padding: 10px; background: #000; color: #fff; border: 1px solid #444; font-family: 'Space Mono'; cursor: pointer; font-size: 0.7rem; }
+        .fx-btn.active { background: #FF0000; border-color: #FF0000; }
+        
+        .mdb-transport-row { display: flex; gap: 10px; }
+        .dj-btn { flex: 3; padding: 12px; background: #000; color: #fff; border: 2px solid #fff; font-family: 'Space Mono'; font-weight: bold; cursor: pointer; text-transform: uppercase; }
+        .sync-btn { flex: 1; background: #FF0000; color: #fff; border: none; font-family: 'Space Mono'; font-weight: bold; cursor: pointer; font-size: 0.7rem; }
+        
+        .mdb-pitch-unit { background: #111; padding: 8px; border: 1px solid #222; }
+        .mdb-pitch-unit label { font-size: 0.55rem; color: #888; display: block; margin-bottom: 5px; text-align: center; }
+        .mdb-file-load { font-size: 0.55rem; color: #444; width: 100%; }
+        .mdb-footer { margin-top: 20px; padding-top: 15px; border-top: 1px solid #222; text-align: center; font-weight: bold; letter-spacing: 3px; }
+        @media (max-width: 850px) { .mdb-decks-container { grid-template-columns: 1fr; } }
+    </style>
+
+    <script>
+        (function() {
+            let audioCtx;
+            let decks = { 
+                A: { buffer: null, source: null, playing: false, baseBPM: 0, currentBPM: 0, pitch: 1 }, 
+                B: { buffer: null, source: null, playing: false, baseBPM: 0, currentBPM: 0, pitch: 1 } 
+            };
+
+            window.initMDBDJ = function() {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                document.getElementById('mdbInitDJ').style.display = 'none';
+                document.getElementById('mdbDJControls').style.display = 'block';
+                document.getElementById('djStatus').innerText = 'READY';
+
+                ['A', 'B'].forEach(id => {
+                    const d = decks[id];
+                    d.deckVol = audioCtx.createGain();
+                    d.analyzer = audioCtx.createAnalyser();
+                    d.filter = audioCtx.createBiquadFilter(); d.filter.type = 'allpass';
+                    d.low = audioCtx.createBiquadFilter(); d.low.type = 'lowshelf'; d.low.frequency.value = 320;
+                    d.mid = audioCtx.createBiquadFilter(); d.mid.type = 'peaking'; d.mid.frequency.value = 1000;
+                    d.hi = audioCtx.createBiquadFilter(); d.hi.type = 'highshelf'; d.hi.frequency.value = 3200;
+                    d.delay = audioCtx.createDelay(); d.delay.delayTime.value = 0.4;
+                    d.delayFeedback = audioCtx.createGain(); d.delayFeedback.gain.value = 0;
+                    d.delay.connect(d.delayFeedback).connect(d.delay);
+                    d.verb = audioCtx.createGain(); d.verb.gain.value = 0;
+                    d.xfadeGain = audioCtx.createGain();
+
+                    d.filter.connect(d.low).connect(d.mid).connect(d.hi).connect(d.analyzer);
+                    d.analyzer.connect(d.delay).connect(d.deckVol).connect(d.xfadeGain).connect(audioCtx.destination);
+                    d.analyzer.connect(d.verb).connect(d.xfadeGain); 
+                    drawViz(id);
+                });
+                updateCrossfade(0);
+            }
+
+            window.loadTrack = function(e, id) {
+                const reader = new FileReader();
+                document.getElementById('djStatus').innerText = "CALCULATING BPM...";
+                reader.onload = (ev) => audioCtx.decodeAudioData(ev.target.result, b => { 
+                    decks[id].buffer = b;
+                    detectBPM(b, id);
+                });
+                reader.readAsArrayBuffer(e.target.files[0]);
+            }
+
+            function detectBPM(buffer, id) {
+                const data = buffer.getChannelData(0);
+                const step = 20;
+                let peaks = [];
+                for (let i = 0; i < data.length; i += step) {
+                    if (data[i] > 0.85) peaks.push(i);
+                }
+                let intervals = [];
+                for (let i = 1; i < peaks.length; i++) {
+                    let diff = peaks[i] - peaks[i-1];
+                    if (diff > 10000) intervals.push(diff);
+                }
+                let medianInterval = intervals.sort((a, b) => a - b)[Math.floor(intervals.length / 2)];
+                let calculatedBPM = Math.round((60 * buffer.sampleRate) / medianInterval);
+                while (calculatedBPM > 170) calculatedBPM /= 2;
+                while (calculatedBPM < 80) calculatedBPM *= 2;
+
+                decks[id].baseBPM = calculatedBPM;
+                updatePitch(id, 1);
+                document.getElementById('djStatus').innerText = "READY";
+            }
+
+            window.updatePitch = function(id, val) {
+                decks[id].pitch = parseFloat(val);
+                decks[id].currentBPM = Math.round(decks[id].baseBPM * decks[id].pitch);
+                document.getElementById('bpm-val-' + id).innerText = decks[id].currentBPM || "---";
+                
+                // Update UI slider and text
+                document.getElementById('pitch-' + id).value = val;
+                let perc = ((val - 1) * 100).toFixed(2);
+                document.getElementById('p-val-' + id).innerText = (perc > 0 ? "+" : "") + perc;
+
+                if (decks[id].source) {
+                    decks[id].source.playbackRate.setTargetAtTime(decks[id].pitch, audioCtx.currentTime, 0.05);
+                }
+            }
+
+            window.syncDecks = function(targetId, sourceId) {
+                const target = decks[targetId];
+                const source = decks[sourceId];
+                if (target.baseBPM === 0 || source.currentBPM === 0) return alert("Load tracks on both decks first!");
+                
+                // Mathematical ratio to match BPM
+                const requiredPitch = source.currentBPM / target.baseBPM;
+                
+                // Safety check for pitch limits (0.8x to 1.2x)
+                if (requiredPitch < 0.8 || requiredPitch > 1.2) {
+                    return alert("BPM difference too high to sync safely.");
+                }
+                
+                updatePitch(targetId, requiredPitch);
+                document.getElementById('djStatus').innerText = "DECKS SYNCED";
+                setTimeout(() => document.getElementById('djStatus').innerText = "READY", 1500);
+            }
+
+            window.updateVolume = function(id, val) { decks[id].deckVol.gain.setTargetAtTime(val, audioCtx.currentTime, 0.01); }
+            window.updateEQ = function(id, band, val) { decks[id][band].gain.setTargetAtTime(val, audioCtx.currentTime, 0.01); }
+            window.updateFilter = function(id, val) {
+                const f = decks[id].filter; const v = parseFloat(val);
+                if (v === 0) f.type = 'allpass';
+                else if (v < 0) { f.type = 'lowpass'; f.frequency.value = Math.pow(10, (v + 1) * 3) * 20; }
+                else { f.type = 'highpass'; f.frequency.value = Math.pow(10, v * 3) * 20; }
+            }
+
+            window.toggleFX = function(id, type) {
+                const active = document.getElementById(type === 'reverb' ? 'verb-' + id : 'delay-' + id).classList.toggle('active');
+                if(type === 'reverb') decks[id].verb.gain.setTargetAtTime(active ? 0.6 : 0, audioCtx.currentTime, 0.1);
+                if(type === 'delay') decks[id].delayFeedback.gain.setTargetAtTime(active ? 0.5 : 0, audioCtx.currentTime, 0.1);
+            }
+
+            window.toggleDeck = function(id) {
+                if (decks[id].playing) { decks[id].source.stop(); decks[id].playing = false; document.getElementById('play-'+id).innerText="PLAY"; }
+                else {
+                    if (!decks[id].buffer) return;
+                    decks[id].source = audioCtx.createBufferSource();
+                    decks[id].source.buffer = decks[id].buffer;
+                    decks[id].source.playbackRate.value = decks[id].pitch;
+                    decks[id].source.connect(decks[id].filter);
+                    decks[id].source.start(0);
+                    decks[id].playing = true; document.getElementById('play-'+id).innerText="PAUSE";
+                }
+            }
+
+            window.stopDeck = function(id) { if(decks[id].source) { decks[id].source.stop(); decks[id].playing = false; document.getElementById('play-'+id).innerText="PLAY"; } }
+            window.updateCrossfade = function(val) {
+                const v = parseFloat(val);
+                decks.A.xfadeGain.gain.setTargetAtTime(1 - Math.max(0, v), audioCtx.currentTime, 0.01);
+                decks.B.xfadeGain.gain.setTargetAtTime(1 + Math.min(0, v), audioCtx.currentTime, 0.01);
+            }
+
+            function drawViz(id) {
+                const canvas = document.getElementById('viz-' + id);
+                const ctx = canvas.getContext('2d');
+                const data = new Uint8Array(decks[id].analyzer.frequencyBinCount);
+                function render() {
+                    requestAnimationFrame(render);
+                    decks[id].analyzer.getByteFrequencyData(data);
+                    ctx.fillStyle = '#000'; ctx.fillRect(0,0,canvas.width,canvas.height);
+                    for(let i=0; i<data.length; i+=10) {
+                        ctx.fillStyle = '#FF0000';
+                        ctx.fillRect(i, canvas.height, 4, -data[i]/4);
+                    }
+                }
+                render();
+            }
+        })();
+    </script>
+</div>

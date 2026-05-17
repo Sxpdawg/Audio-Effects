@@ -1,0 +1,237 @@
+<div id="mdb-multi-trainer-wrap">
+    <div class="mdb-inner">
+        <div class="mdb-header">
+            <h2 class="mdb-title">
+                MULTI-INST EAR TRAINER
+                <span id="mdbTimer">60s</span>
+            </h2>
+        </div>
+
+        <button id="mdbInitBtn" onclick="initMDBTrainer()">INITIALIZE ENGINE</button>
+        
+        <div id="mdbTrainerUI" style="display:none;">
+            <div class="mdb-toolbar">
+                <div class="mdb-control-group">
+                    <label>INSTRUMENT SOURCE</label>
+                    <select id="mdbInst" class="mdb-select" onchange="resetChallenge()">
+                        <option value="piano">PIANO</option>
+                        <option value="guitar">GUITAR (PLUCKED)</option>
+                        <option value="bass">BASS (SUB)</option>
+                        <option value="violin">VIOLIN (BOWED)</option>
+                        <option value="flute">FLUTE (BREATH)</option>
+                        <option value="drums">DRUMS (RHYTHM)</option>
+                    </select>
+                </div>
+                <div class="mdb-stats">
+                    <div class="s-box">SCORE <span id="mdbScore">0</span></div>
+                    <div class="s-box">STREAK <span id="mdbStreak">0</span></div>
+                </div>
+            </div>
+
+            <div class="mdb-display">
+                <div id="mdbFeedback">READY?</div>
+                <div id="mdbProgress" class="mdb-bar"></div>
+            </div>
+
+            <div class="mdb-actions">
+                <button id="mdbStart" class="mdb-btn red" onclick="startSession()">START SESSION</button>
+                <button id="mdbReplay" class="mdb-btn grey" onclick="replaySound()">REPLAY</button>
+            </div>
+
+            <hr class="mdb-sep">
+
+            <div class="mdb-section-label">SELECT IDENTIFIED INTERVAL / PATTERN</div>
+            <div id="mdbAnswerGrid" class="mdb-grid">
+                </div>
+        </div>
+
+        <div class="mdb-footer">mixindabox</div>
+    </div>
+
+    <style>
+        #mdb-multi-trainer-wrap, #mdb-multi-trainer-wrap * {
+            box-sizing: border-box; margin: 0; padding: 0; border-radius: 0 !important;
+        }
+
+        #mdb-multi-trainer-wrap {
+            width: 100%; max-width: 750px; margin: 20px auto; background: #000;
+            color: #FFF; font-family: 'Space Mono', monospace; border: 2px solid #FFF;
+        }
+
+        .mdb-inner { padding: 2rem; }
+
+        .mdb-title {
+            text-transform: uppercase; border-bottom: 2px solid #FF0000;
+            padding-bottom: 10px; margin-bottom: 20px; display: flex;
+            justify-content: space-between; letter-spacing: 2px;
+        }
+
+        #mdbInitBtn {
+            width: 100%; padding: 30px; background: #FF0000; color: #FFF; border: none;
+            font-weight: bold; cursor: pointer; text-transform: uppercase; letter-spacing: 3px;
+        }
+
+        /* TOOLBAR */
+        .mdb-toolbar { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20px; gap: 20px; }
+        .mdb-control-group { flex-grow: 1; }
+        .mdb-control-group label { display: block; font-size: 0.6rem; color: #666; margin-bottom: 5px; }
+        .mdb-select { width: 100%; background: #000; color: #FFF; border: 1px solid #444; padding: 10px; font-family: 'Space Mono'; }
+
+        .mdb-stats { display: flex; gap: 10px; }
+        .s-box { background: #111; padding: 10px; border: 1px solid #222; font-size: 0.7rem; text-align: center; min-width: 80px; }
+        .s-box span { display: block; color: #FF0000; font-weight: bold; font-size: 1rem; }
+
+        /* DISPLAY */
+        .mdb-display {
+            background: #050505; border: 1px solid #222; padding: 50px 20px;
+            text-align: center; margin-bottom: 20px; position: relative;
+        }
+        #mdbFeedback { font-size: 1.5rem; font-weight: bold; text-transform: uppercase; letter-spacing: 5px; }
+        .mdb-bar { position: absolute; bottom: 0; left: 0; height: 4px; background: #FF0000; width: 0%; transition: width 0.1s linear; }
+
+        .mdb-actions { display: flex; gap: 10px; margin-bottom: 20px; }
+        .mdb-btn { flex: 1; padding: 18px; border: none; font-family: 'Space Mono'; font-weight: bold; cursor: pointer; text-transform: uppercase; }
+        .mdb-btn.red { background: #FF0000; color: #FFF; }
+        .mdb-btn.grey { background: #333; color: #FFF; }
+
+        .mdb-sep { border: 0; border-top: 1px solid #222; margin: 20px 0; }
+        .mdb-section-label { font-size: 0.6rem; color: #444; margin-bottom: 15px; letter-spacing: 2px; }
+
+        /* GRID */
+        .mdb-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+        .mdb-ans {
+            padding: 15px 5px; background: #000; color: #FFF; border: 1px solid #333;
+            font-family: 'Space Mono'; font-size: 0.7rem; cursor: pointer;
+        }
+        .mdb-ans.correct { background: #00FF00 !important; color: #000 !important; }
+        .mdb-ans.wrong { background: #FF0000 !important; }
+
+        .mdb-footer {
+            margin-top: 30px; padding-top: 15px; border-top: 1px solid #222;
+            text-align: center; font-weight: bold; letter-spacing: 4px; text-transform: lowercase;
+        }
+
+        @media (max-width: 600px) { .mdb-grid { grid-template-columns: repeat(2, 1fr); } .mdb-toolbar { flex-direction: column; align-items: stretch; } }
+    </style>
+
+    <script>
+        (function() {
+            let audioCtx, score = 0, streak = 0, timeLeft = 60, isRunning = false;
+            let currentAnswer = "", timerInt, lastNotes = [];
+            const intervals = [
+                {n: "m2", s: 1}, {n: "M2", s: 2}, {n: "m3", s: 3}, {n: "M3", s: 4},
+                {n: "P4", s: 5}, {n: "Tri", s: 6}, {n: "P5", s: 7}, {n: "m6", s: 8},
+                {n: "M6", s: 9}, {n: "m7", s: 10}, {n: "M7", s: 11}, {n: "Oct", s: 12}
+            ];
+            const drumPatterns = [
+                {n: "4/4 KICK", s: [1,0,0,0,1,0,0,0]}, {n: "SNARE BACK", s: [0,0,1,0,0,0,1,0]},
+                {n: "DISCO", s: [1,0,1,0,1,0,1,0]}, {n: "WALTZ", s: [1,0,0,1,0,0]}
+            ];
+
+            window.initMDBTrainer = function() {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                document.getElementById('mdbInitBtn').style.display = 'none';
+                document.getElementById('mdbTrainerUI').style.display = 'block';
+                resetChallenge();
+            };
+
+            window.resetChallenge = function() {
+                const mode = document.getElementById('mdbInst').value;
+                const grid = document.getElementById('mdbAnswerGrid');
+                grid.innerHTML = '';
+                const list = (mode === 'drums') ? drumPatterns : intervals;
+                list.forEach(item => {
+                    const b = document.createElement('button');
+                    b.className = 'mdb-ans';
+                    b.innerText = item.n;
+                    b.onclick = () => checkAnswer(item.n, b);
+                    grid.appendChild(b);
+                });
+            };
+
+            window.startSession = function() {
+                if(isRunning) return;
+                isRunning = true; score = 0; streak = 0; timeLeft = 60;
+                document.getElementById('mdbScore').innerText = score;
+                document.getElementById('mdbStart').style.display = 'none';
+                timerInt = setInterval(() => {
+                    timeLeft--;
+                    document.getElementById('mdbTimer').innerText = timeLeft + "s";
+                    document.getElementById('mdbProgress').style.width = ((60-timeLeft)/60*100) + "%";
+                    if(timeLeft <= 0) endSession();
+                }, 1000);
+                nextQuestion();
+            };
+
+            function nextQuestion() {
+                const mode = document.getElementById('mdbInst').value;
+                document.querySelectorAll('.mdb-ans').forEach(b => b.className = 'mdb-ans');
+                
+                if (mode === 'drums') {
+                    const p = drumPatterns[Math.floor(Math.random()*drumPatterns.length)];
+                    currentAnswer = p.n;
+                    lastNotes = p.s;
+                } else {
+                    const i = intervals[Math.floor(Math.random()*intervals.length)];
+                    currentAnswer = i.n;
+                    const root = 220 * Math.pow(2, Math.floor(Math.random()*12)/12);
+                    lastNotes = [root, root * Math.pow(2, i.s/12)];
+                }
+                playTone();
+            }
+
+            window.playTone = function() {
+                const inst = document.getElementById('mdbInst').value;
+                lastNotes.forEach((val, i) => {
+                    const now = audioCtx.currentTime + (i * (inst === 'drums' ? 0.2 : 0.6));
+                    const g = audioCtx.createGain();
+                    g.connect(audioCtx.destination);
+                    
+                    if (inst === 'drums') {
+                        const osc = audioCtx.createOscillator(); osc.connect(g);
+                        osc.frequency.setValueAtTime(val === 1 ? 150 : 0, now);
+                        g.gain.setValueAtTime(val === 1 ? 0.5 : 0, now);
+                        g.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                        osc.start(now); osc.stop(now + 0.1);
+                    } else {
+                        const osc = audioCtx.createOscillator(); osc.connect(g);
+                        // Timbre Synthesis
+                        if(inst === 'piano') { osc.type = 'triangle'; g.gain.setValueAtTime(0.4, now); }
+                        else if(inst === 'guitar') { osc.type = 'square'; g.gain.setValueAtTime(0.2, now); }
+                        else if(inst === 'bass') { osc.type = 'sine'; g.gain.setValueAtTime(0.6, now); }
+                        else if(inst === 'violin') { osc.type = 'sawtooth'; g.gain.setValueAtTime(0.15, now); }
+                        else { osc.type = 'sine'; g.gain.setValueAtTime(0.5, now); } // Flute
+                        
+                        osc.frequency.setValueAtTime(val, now);
+                        g.gain.exponentialRampToValueAtTime(0.001, now + (inst === 'violin' ? 0.8 : 0.5));
+                        osc.start(now); osc.stop(now + 1);
+                    }
+                });
+            };
+
+            window.replaySound = () => playTone();
+
+            function checkAnswer(n, btn) {
+                if(!isRunning) return;
+                if(n === currentAnswer) {
+                    score += (10 + streak); streak++;
+                    btn.classList.add('correct');
+                    document.getElementById('mdbFeedback').innerText = "EXCELLENT";
+                    setTimeout(nextQuestion, 600);
+                } else {
+                    streak = 0;
+                    btn.classList.add('wrong');
+                    document.getElementById('mdbFeedback').innerText = "TRY AGAIN";
+                }
+                document.getElementById('mdbScore').innerText = score;
+                document.getElementById('mdbStreak').innerText = streak;
+            }
+
+            function endSession() {
+                clearInterval(timerInt); isRunning = false;
+                document.getElementById('mdbStart').style.display = 'block';
+                document.getElementById('mdbFeedback').innerText = "FINAL: " + score;
+            }
+        })();
+    </script>
+</div>

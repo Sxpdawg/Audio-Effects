@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real-Time Noise Gate</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        #noise-gate-widget {
+            font-family: 'Space Mono', monospace;
+            background-color: #000000;
+            color: #FFFFFF;
+            padding: 30px;
+            border: 2px solid #333;
+            max-width: 500px;
+            margin: 20px auto;
+            text-align: center;
+        }
+        #noise-gate-widget h2 {
+            margin: 0 0 25px 0;
+            text-transform: uppercase;
+            color: #FF0000;
+            font-size: 2rem;
+            font-weight: 700;
+        }
+        #noise-gate-widget .controls button {
+            background-color: #000000;
+            color: #FFFFFF;
+            border: 2px solid #FFFFFF;
+            padding: 15px 30px;
+            font-family: 'Space Mono', monospace;
+            text-transform: uppercase;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 1.1rem;
+            transition: all 0.2s ease;
+            width: 100%;
+            margin-bottom: 30px;
+        }
+        .controls button:hover {
+            background-color: #FFFFFF;
+            color: #000000;
+        }
+        .controls button.active {
+            background-color: #FF0000;
+            color: #000000;
+            border-color: #FF0000;
+        }
+        .upload-section {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 15px;
+            background: #111;
+            border: 1px solid #333;
+            margin-bottom: 30px;
+        }
+        .upload-section button {
+            background: #000;
+            color: #fff;
+            border: 1px solid #fff;
+            padding: 8px 12px;
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+        #file-name {
+            color: #888;
+            font-size: 0.8rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .hidden {
+            display: none;
+        }
+        .record-controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        .record-controls button {
+            flex-grow: 1;
+            border: 2px solid #555;
+            color: #555;
+        }
+        .record-controls button.recording {
+            border-color: #FF0000;
+            color: #FF0000;
+            animation: blink 1s step-end infinite;
+        }
+        @keyframes blink { 50% { opacity: 0.3; } }
+
+        .record-controls button:disabled {
+            opacity: 0.2;
+            cursor: not-allowed;
+        }
+
+        .gate-status {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        .gate-status-light {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #111;
+            border: 2px solid #333;
+            transition: all 0.1s linear;
+        }
+        .gate-status-light.open {
+            background-color: #FF0000;
+            box-shadow: 0 0 10px #FF0000;
+        }
+        .gate-status-label {
+            font-size: 1.2rem;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]:focus {
+            outline: none;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 10px;
+            cursor: pointer;
+            background: #333;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 30px;
+            width: 15px;
+            background: #FF0000;
+            cursor: pointer;
+            margin-top: -10px; /* Center thumb on track */
+        }
+    </style>
+</head>
+<body>
+
+<div id="noise-gate-widget">
+    <h2>Noise Gate</h2>
+
+    <div class="controls">
+        <button id="toggle-audio-btn">Start Mic</button>
+    </div>
+
+    <div class="upload-section">
+        <button id="upload-btn">Upload Audio File</button>
+        <span id="file-name">No file selected.</span>
+        <input type="file" id="file-input" class="hidden" accept="audio/*">
+    </div>
+
+    <div class="meter-container" id="playback-meter-container" style="display: none;">
+        <div class="meter-label">Playback Progress</div>
+        <div class="meter">
+            <div id="playback-meter" class="meter-level" style="background-color: #FF0000;"></div>
+        </div>
+    </div>
+
+    <div class="record-controls">
+        <button id="record-btn">Record</button>
+        <button id="download-btn" disabled>Download WAV</button>
+    </div>
+
+    <div class="gate-status">
+        <div id="gate-light" class="gate-status-light"></div>
+        <div id="gate-label" class="gate-status-label">Closed</div>
+    </div>
+
+    <div class="meter-container">
+        <div class="meter-label">Input Level</div>
+        <div class="meter">
+            <div id="level-meter" class="meter-level"></div>
+            <div id="threshold-marker" class="threshold-marker" style="left: 20%;"></div>
+        </div>
+    </div>
+    
+    <div class="meter-container">
+        <div class="meter-label">Threshold</div>
+        <input type="range" id="threshold-slider" min="0" max="100" value="20">
+    </div>
+</div>
+
+<script>
+(function() {
+    // --- DOM Elements ---
+    const toggleBtn = document.getElementById('toggle-audio-btn');
+    const thresholdSlider = document.getElementById('threshold-slider');
+    const levelMeter = document.getElementById('level-meter');
+    const thresholdMarker = document.getElementById('threshold-marker');
+    const gateLight = document.getElementById('gate-light');
+    const gateLabel = document.getElementById('gate-label');
+    const recordBtn = document.getElementById('record-btn');
+    const downloadBtn = document.getElementById('download-btn');
+    const uploadBtn = document.getElementById('upload-btn');
+    const fileInput = document.getElementById('file-input');
+    const fileNameEl = document.getElementById('file-name');
+    const playbackMeterContainer = document.getElementById('playback-meter-container');
+    const playbackMeter = document.getElementById('playback-meter');
+
+    // --- App State ---
+    let audioContext;
+    let source;
+    let analyser;
+    let gateNode;
+    let processorNode;
+    let isAudioActive = false;
+    let animationFrameId;
+    
+    let audioFileBuffer;
+    let playbackStartTime = 0;
+    let fileDuration = 0;
+
+    // --- Recording State ---
+    let isRecording = false;
+    let recordingBuffer = [];
+    let recordingLength = 0;
+    
+    // --- Gate Parameters ---
+    let threshold = -50;
+
+    // --- Core Functions ---
+    function updateThresholdFromSlider() {
+        let sliderValue = thresholdSlider.value;
+        threshold = sliderValue - 100;
+        thresholdMarker.style.left = sliderValue + '%';
+    }
+
+    function processAudio() {
+        if (!analyser || !isAudioActive) return;
+        
+        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+        analyser.getByteFrequencyData(dataArray);
+
+        let sum = 0;
+        for (const amplitude of dataArray) { sum += amplitude * amplitude; }
+        const rms = Math.sqrt(sum / dataArray.length);
+        const db = rms > 0 ? 20 * Math.log10(rms / 255) : -144;
+
+        const levelPercent = Math.max(0, (100 + db) * 1.5);
+        levelMeter.style.width = levelPercent + '%';
+
+        if (db > threshold) {
+            gateNode.gain.linearRampToValueAtTime(1, audioContext.currentTime + 0.01);
+            gateLight.classList.add('open');
+            gateLabel.textContent = 'Open';
+        } else {
+            gateNode.gain.linearRampToValueAtTime(0, audioContext.currentTime + 0.05);
+            gateLight.classList.remove('open');
+            gateLabel.textContent = 'Closed';
+        }
+        
+        // Update playback progress if in file mode
+        if (source && source.buffer) {
+            const elapsedTime = audioContext.currentTime - playbackStartTime;
+            const progressPercent = Math.min(100, (elapsedTime / fileDuration) * 100);
+            playbackMeter.style.width = progressPercent + '%';
+        }
+        
+        animationFrameId = requestAnimationFrame(processAudio);
+    }
+
+    async function setupAudioGraph() {
+        if (audioContext && audioContext.state !== 'closed') {
+            await audioContext.close();
+        }
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        analyser = audioContext.createAnalyser();
+        analyser.fftSize = 512;
+        gateNode = audioContext.createGain();
+        gateNode.gain.value = 0;
+        processorNode = audioContext.createScriptProcessor(4096, 1, 1);
+        processorNode.onaudioprocess = (e) => {
+            if (isRecording) {
+                const inputData = e.inputBuffer.getChannelData(0);
+                recordingBuffer.push(new Float32Array(inputData));
+                recordingLength += inputData.length;
+            }
+        };
+        // Connections will be made when starting
+    }
+
+    async function startMicProcessing() {
+        if (isAudioActive) return;
+        await setupAudioGraph();
+        
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: {
+                echoCancellation: false, autoGainControl: false, noiseSuppression: false
+            }});
+            source = audioContext.createMediaStreamSource(stream);
+            source.connect(analyser);
+            analyser.connect(gateNode);
+            gateNode.connect(processorNode);
+            processorNode.connect(audioContext.destination);
+            
+            isAudioActive = true;
+            toggleBtn.textContent = 'Stop Mic';
+            toggleBtn.classList.add('active');
+            recordBtn.disabled = false;
+            playbackMeterContainer.style.display = 'none';
+            processAudio();
+        } catch (e) {
+            console.error("Mic access failed:", e);
+        }
+    }
+
+    async function startFileProcessing() {
+        if (isAudioActive || !audioFileBuffer) return;
+        await setupAudioGraph();
+        
+        source = audioContext.createBufferSource();
+        source.buffer = audioFileBuffer;
+        
+        fileDuration = audioFileBuffer.duration;
+        playbackStartTime = audioContext.currentTime;
+
+        source.connect(analyser);
+        analyser.connect(gateNode);
+        gateNode.connect(processorNode);
+        processorNode.connect(audioContext.destination);
+
+        source.start(0);
+        
+        source.onended = () => {
+            // Only auto-stop if it wasn't manually stopped
+            if(isAudioActive) stopAudio();
+        };
+
+        isAudioActive = true;
+        toggleBtn.textContent = 'Stop File';
+        toggleBtn.classList.add('active');
+        recordBtn.disabled = false;
+        playbackMeterContainer.style.display = 'block';
+        playbackMeter.style.width = '0%';
+        processAudio();
+    }
+
+    function stopAudio() {
+        if (!isAudioActive) return;
+
+        cancelAnimationFrame(animationFrameId);
+        if (source) {
+            // Check for mediaStream to correctly stop mic input
+            if (source.mediaStream) {
+                source.mediaStream.getTracks().forEach(track => track.stop());
+            } else {
+                source.onended = null;
+                try { source.stop(0); } catch(e) { /* already stopped */ }
+            }
+        }
+        
+        isAudioActive = false; // Set state before async close
+        if (isRecording) stopRecording();
+
+        audioContext.close().then(() => {
+            toggleBtn.classList.remove('active');
+            recordBtn.disabled = true;
+            
+            if (audioFileBuffer) {
+                toggleBtn.textContent = 'Process File';
+            } else {
+                toggleBtn.textContent = 'Start Mic';
+            }
+            levelMeter.style.width = '0%';
+            gateLight.classList.remove('open');
+            gateLabel.textContent = 'Closed';
+        });
+    }
+
+    function handleFileUpload(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        if (isAudioActive) stopAudio();
+
+        fileNameEl.textContent = file.name;
+        toggleBtn.textContent = 'Process File';
+        audioFileBuffer = null;
+        playbackMeterContainer.style.display = 'none';
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            new AudioContext().decodeAudioData(e.target.result)
+                .then(buffer => { audioFileBuffer = buffer; })
+                .catch(err => { console.error(err); });
+        };
+        reader.readAsArrayBuffer(file);
+    }
+    
+    function startRecording() {
+        isRecording = true;
+        recordingBuffer = [];
+        recordingLength = 0;
+        recordBtn.textContent = 'Stop Recording';
+        recordBtn.classList.add('recording');
+        downloadBtn.disabled = true;
+    }
+    function stopRecording() {
+        isRecording = false;
+        recordBtn.textContent = 'Record';
+        recordBtn.classList.remove('recording');
+        if (recordingLength > 0) {
+            downloadBtn.disabled = false;
+        }
+    }
+    function exportWAV() {
+        const buffer = mergeBuffers(recordingBuffer, recordingLength);
+        const dataview = encodeWAV(buffer, audioContext.sampleRate);
+        const audioBlob = new Blob([dataview], { type: 'audio/wav' });
+        const url = URL.createObjectURL(audioBlob);
+        const a = document.createElement('a');
+        document.body.appendChild(a); a.style = 'display: none';
+        a.href = url; a.download = `gated-output-${new Date().getTime()}.wav`; a.click();
+        window.URL.revokeObjectURL(url); document.body.removeChild(a);
+    }
+    function mergeBuffers(bufferArray, length) {
+        let result = new Float32Array(length);
+        let offset = 0;
+        for (let i = 0; i < bufferArray.length; i++) {
+            result.set(bufferArray[i], offset);
+            offset += bufferArray[i].length;
+        }
+        return result;
+    }
+    function encodeWAV(samples, sampleRate) {
+        let buffer = new ArrayBuffer(44 + samples.length * 2);
+        let view = new DataView(buffer);
+        writeString(view, 0, 'RIFF'); view.setUint32(4, 36 + samples.length * 2, true);
+        writeString(view, 8, 'WAVE'); writeString(view, 12, 'fmt '); view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+        writeString(view, 36, 'data'); view.setUint32(40, samples.length * 2, true);
+        floatTo16BitPCM(view, 44, samples);
+        return view;
+    }
+    function writeString(view, offset, string) {
+        for (let i = 0; i < string.length; i++) view.setUint8(offset + i, string.charCodeAt(i));
+    }
+    function floatTo16BitPCM(output, offset, input) {
+        for (let i = 0; i < input.length; i++, offset += 2) {
+            let s = Math.max(-1, Math.min(1, input[i]));
+            output.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+        }
+    }
+
+    // --- Event Listeners ---
+    toggleBtn.addEventListener('click', () => {
+        if (isAudioActive) { stopAudio(); } 
+        else { (audioFileBuffer) ? startFileProcessing() : startMicProcessing(); }
+    });
+    uploadBtn.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', handleFileUpload);
+    recordBtn.addEventListener('click', () => {
+        if (!isAudioActive) return;
+        isRecording ? stopRecording() : startRecording();
+    });
+    downloadBtn.addEventListener('click', exportWAV);
+    thresholdSlider.addEventListener('input', updateThresholdFromSlider);
+
+    // --- Initial Setup ---
+    updateThresholdFromSlider();
+    recordBtn.disabled = true;
+
+})();
+</script>
+
+</body>
+</html>

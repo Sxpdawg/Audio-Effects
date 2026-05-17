@@ -1,0 +1,215 @@
+<div id="mdb-scale-finder-wrap">
+    <div class="mdb-inner">
+        <div class="mdb-header">
+            <h2 class="mdb-title">
+                SCALE & CHORD FINDER
+                <span id="scaleStatus">READY</span>
+            </h2>
+        </div>
+
+        <div class="mdb-controls-grid">
+            <div class="mdb-control-box">
+                <label>ROOT NOTE</label>
+                <select id="mdbRoot" class="mdb-select" onchange="updateScale()">
+                    <option value="0">C</option>
+                    <option value="1">C# / Db</option>
+                    <option value="2">D</option>
+                    <option value="3">D# / Eb</option>
+                    <option value="4">E</option>
+                    <option value="5">F</option>
+                    <option value="6">F# / Gb</option>
+                    <option value="7">G</option>
+                    <option value="8">G# / Ab</option>
+                    <option value="9">A</option>
+                    <option value="10">A# / Bb</option>
+                    <option value="11">B</option>
+                </select>
+            </div>
+
+            <div class="mdb-control-box">
+                <label>SCALE TYPE</label>
+                <select id="mdbType" class="mdb-select" onchange="updateScale()">
+                    <option value="major">MAJOR (IONIAN)</option>
+                    <option value="minor">NATURAL MINOR</option>
+                    <option value="majPent">MAJOR PENTATONIC</option>
+                    <option value="minPent">MINOR PENTATONIC</option>
+                    <option value="blues">THE BLUES SCALE</option>
+                    <option value="dorian">DORIAN</option>
+                    <option value="phrygian">PHRYGIAN</option>
+                    <option value="lydian">LYDIAN</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="mdb-section-label">NOTES IN KEY</div>
+        <div id="mdbNoteDisplay" class="mdb-note-grid">
+            </div>
+
+        <button id="mdbPlayBtn" class="mdb-action-btn" onclick="playScale()">PLAY SCALE PREVIEW</button>
+
+        <div class="mdb-footer">mixindabox</div>
+    </div>
+
+    <style>
+        /* BRANDED ISOLATION */
+        #mdb-scale-finder-wrap, #mdb-scale-finder-wrap * {
+            box-sizing: border-box; margin: 0; padding: 0; border-radius: 0 !important;
+        }
+
+        #mdb-scale-finder-wrap {
+            width: 100%; max-width: 600px; margin: 20px auto; background: #000000;
+            color: #FFFFFF; font-family: 'Space Mono', monospace; border: 2px solid #FFFFFF;
+            display: block; clear: both;
+        }
+
+        .mdb-inner { padding: 2rem; }
+
+        .mdb-title {
+            text-transform: uppercase; border-bottom: 2px solid #FF0000;
+            padding-bottom: 10px; margin-bottom: 25px; display: flex;
+            justify-content: space-between; letter-spacing: 2px; font-size: 1.1rem;
+        }
+
+        #scaleStatus { font-size: 0.7rem; color: #888; }
+
+        .mdb-controls-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 25px; }
+        
+        .mdb-control-box label {
+            display: block; font-size: 0.6rem; color: #666; margin-bottom: 8px; letter-spacing: 2px;
+        }
+
+        .mdb-select {
+            width: 100%; background: #000; color: #FFF; border: 1px solid #FFF;
+            padding: 12px; font-family: 'Space Mono'; font-size: 0.85rem; outline: none;
+            cursor: pointer;
+        }
+
+        .mdb-section-label { font-size: 0.6rem; color: #666; letter-spacing: 3px; margin-bottom: 15px; text-transform: uppercase; }
+
+        /* NOTE GRID */
+        .mdb-note-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
+            gap: 10px; margin-bottom: 25px;
+        }
+
+        .mdb-note-card {
+            aspect-ratio: 1/1; border: 1px solid #333; display: flex;
+            align-items: center; justify-content: center; font-weight: bold;
+            font-size: 1.2rem; background: #050505; transition: 0.2s;
+        }
+
+        .mdb-note-card.root { border-color: #FF0000; color: #FF0000; }
+        .mdb-note-card.playing { background: #FF0000 !important; color: #FFF !important; transform: scale(1.05); }
+
+        .mdb-action-btn {
+            width: 100%; padding: 18px; background: #FF0000; color: #FFFFFF;
+            border: none; font-family: 'Space Mono'; font-weight: bold;
+            cursor: pointer; text-transform: uppercase; letter-spacing: 2px;
+        }
+
+        .mdb-action-btn:active { background: #FFF; color: #000; }
+
+        .mdb-footer {
+            margin-top: 30px; padding-top: 15px; border-top: 1px solid #222;
+            text-align: center; font-weight: bold; letter-spacing: 4px;
+            text-transform: lowercase; font-size: 1rem;
+        }
+
+        @media (max-width: 500px) {
+            .mdb-controls-grid { grid-template-columns: 1fr; }
+            .mdb-note-grid { grid-template-columns: repeat(4, 1fr); }
+        }
+    </style>
+
+    <script>
+        (function() {
+            let audioCtx;
+            const noteStrings = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+            
+            const scaleIntervals = {
+                major: [0, 2, 4, 5, 7, 9, 11],
+                minor: [0, 2, 3, 5, 7, 8, 10],
+                majPent: [0, 2, 4, 7, 9],
+                minPent: [0, 3, 5, 7, 10],
+                blues: [0, 3, 5, 6, 7, 10],
+                dorian: [0, 2, 3, 5, 7, 9, 10],
+                phrygian: [0, 1, 3, 5, 7, 8, 10],
+                lydian: [0, 2, 4, 6, 7, 9, 11]
+            };
+
+            let currentScaleNotes = [];
+
+            window.updateScale = function() {
+                const root = parseInt(document.getElementById('mdbRoot').value);
+                const type = document.getElementById('mdbType').value;
+                const intervals = scaleIntervals[type];
+                const display = document.getElementById('mdbNoteDisplay');
+                
+                display.innerHTML = '';
+                currentScaleNotes = [];
+
+                intervals.forEach((interval, index) => {
+                    const noteIndex = (root + interval) % 12;
+                    const noteName = noteStrings[noteIndex];
+                    currentScaleNotes.push(noteIndex);
+
+                    const card = document.createElement('div');
+                    card.className = 'mdb-note-card' + (index === 0 ? ' root' : '');
+                    card.id = 'note-card-' + index;
+                    card.innerText = noteName;
+                    display.appendChild(card);
+                });
+            };
+
+            window.playScale = function() {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                
+                const btn = document.getElementById('mdbPlayBtn');
+                btn.disabled = true;
+                btn.innerText = "PLAYING...";
+
+                currentScaleNotes.forEach((noteIdx, i) => {
+                    const now = audioCtx.currentTime;
+                    const time = now + (i * 0.4);
+                    
+                    // Visual feedback
+                    setTimeout(() => {
+                        const card = document.getElementById('note-card-' + i);
+                        if (card) {
+                            card.classList.add('playing');
+                            setTimeout(() => card.classList.remove('playing'), 350);
+                        }
+                    }, i * 400);
+
+                    // Sound
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    
+                    // Calculate frequency (Octave 4)
+                    const freq = 440 * Math.pow(2, (noteIdx - 9) / 12);
+                    
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, time);
+                    
+                    gain.gain.setValueAtTime(0, time);
+                    gain.gain.linearRampToValueAtTime(0.2, time + 0.05);
+                    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.35);
+                    
+                    osc.connect(gain).connect(audioCtx.destination);
+                    osc.start(time);
+                    osc.stop(time + 0.4);
+                });
+
+                setTimeout(() => {
+                    btn.disabled = false;
+                    btn.innerText = "PLAY SCALE PREVIEW";
+                }, currentScaleNotes.length * 400);
+            };
+
+            // Initialize on load
+            document.addEventListener('DOMContentLoaded', () => updateScale());
+            // Small delay to ensure DOM is ready for isolated script
+            setTimeout(updateScale, 100);
+        })();
+    </script>
+</div>

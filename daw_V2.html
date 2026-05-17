@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>mixindabox - DAW Studio</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #080808;
+            --surface1: #111;
+            --surface2: #1a1a1a;
+            --text: #e0e0e0;
+            --accent: #FF0000;
+            --border: 1px solid #282828;
+            --fader-track: #333;
+            --fader-thumb: var(--accent);
+        }
+
+        #mdb-daw-root {
+            font-family: 'Space Mono', monospace;
+            background-color: var(--bg);
+            color: var(--text);
+            padding: 20px;
+            width: 100%;
+            max-width: 1800px;
+            margin: 0 auto;
+            box-sizing: border-box;
+        }
+
+        #mdb-daw-root * { box-sizing: border-box; user-select: none; }
+
+        header { text-align: center; padding-bottom: 15px; margin-bottom: 20px; border-bottom: 2px solid var(--accent); }
+        header h1 { margin: 0; font-size: 1.5rem; }
+        header .status { font-size: 0.8rem; color: #888; }
+
+        .btn-init { width: 100%; padding: 15px; background: var(--accent); color: white; border: none; font-family: inherit; font-size: 1rem; font-weight: bold; cursor: pointer; margin-bottom: 20px; }
+
+        .main-daw-container { display: flex; gap: 5px; width: 100%; overflow-x: auto; padding-bottom: 15px; background: #000; padding: 10px; border: 2px solid #333;}
+
+        .daw-track-column { display: flex; flex-direction: column; gap: 5px; min-width: 110px; flex: 1; }
+        
+        .clip-grid { display: flex; flex-direction: column; gap: 5px; }
+        .clip-slot { background: var(--surface1); border: var(--border); display: flex; align-items: center; justify-content: center; font-size: 0.6rem; height: 40px; cursor: pointer; transition: background 0.1s; }
+        .clip-slot:hover { background: var(--surface2); border-color: var(--accent); }
+        .clip-slot.loaded { color: var(--accent); }
+        .clip-slot.playing { background: var(--accent); color: white; animation: pulse 1s infinite; }
+        @keyframes pulse { 50% { background-color: #990000; } }
+
+        .mixer-strip { background: var(--surface2); border: var(--border); padding: 10px 5px; display: flex; flex-direction: column; align-items: center; }
+        .track-name { font-size: 0.7rem; font-weight: bold; color: var(--text); margin-bottom: 10px; border-bottom: 1px solid #333; width:100%; text-align:center; padding-bottom:5px; }
+
+        .pan-knob { -webkit-appearance: none; width: 35px; height: 35px; border-radius: 50%; background: #444; border: 2px solid var(--surface1); cursor: pointer; margin: 5px 0; }
+        .pan-knob::-webkit-slider-thumb { -webkit-appearance: none; height: 15px; width: 4px; background: var(--accent); }
+        .mute-solo-group { display:flex; gap: 5px; width: 100%; margin: 5px 0; }
+        .btn-mute, .btn-solo { flex: 1; border: 1px solid #444; background: var(--surface1); color: #888; font-family: inherit; font-size: 0.7rem; padding: 5px 0; cursor: pointer; }
+        .btn-mute.active { background: #ffaa00; color: #000; }
+        .btn-solo.active { background: #00aaff; color: #000; }
+        
+        .channel-fx-group { border-top: 1px solid #333; margin-top: 10px; padding-top: 10px; width: 100%; }
+        .fx-control { display:flex; justify-content: space-between; align-items:center; margin-bottom: 5px;}
+        .fx-label { font-size: 0.6rem; color: #888; }
+        .fx-knob { -webkit-appearance: none; width: 60%; height: 8px; background: var(--fader-track); }
+        .fx-knob::-webkit-slider-thumb { -webkit-appearance: none; height: 10px; width: 10px; background: var(--fader-thumb); border-radius: 50%; }
+
+        .fader-section { display: flex; align-items: center; height: 180px; margin-top: 10px; }
+        .fader { -webkit-appearance: none; width: 160px; height: 5px; background: var(--fader-track); transform: rotate(-90deg); }
+        .fader::-webkit-slider-thumb { -webkit-appearance: none; height: 25px; width: 12px; background: var(--fader-thumb); }
+        
+        .meter-container { width: 10px; height: 160px; background: #000; border: 1px solid #333; position: relative; overflow: hidden; }
+        .meter-level { position: absolute; bottom: 0; width: 100%; background: linear-gradient(to top, #ff0000, #ffff00, #00ff00); }
+
+        .scene-launch-area { display: flex; flex-direction: column; gap: 5px; min-width: 60px; }
+        .scene-launch-btn { background: #222; border: var(--border); display: flex; align-items: center; justify-content: center; font-size: 0.8rem; height: 40px; cursor: pointer; }
+        
+        .master-channel { border-left: 2px solid var(--accent); padding-left: 10px;}
+    </style>
+</head>
+<body>
+
+<div id="mdb-daw-root">
+    <header>
+        <h1>DAW STUDIO</h1>
+        <div class="status" id="engine-status">STATUS: STANDBY</div>
+    </header>
+
+    <button id="start-btn" class="btn-init">INITIALIZE DAW ENGINE</button>
+
+    <div class="main-daw-container" id="main-container"></div>
+</div>
+
+<script>
+    const NUM_TRACKS = 8;
+    const NUM_SCENES = 8;
+    let audioCtx;
+    let tracks = [];
+    let master = {};
+    let meterId = null;
+
+    const mainContainer = document.getElementById('main-container');
+
+    function setupUI() {
+        mainContainer.innerHTML = ''; // Clear on setup
+        // Scene Launch Column
+        const sceneLaunchCol = document.createElement('div');
+        sceneLaunchCol.className = 'scene-launch-area';
+        const sceneHeader = document.createElement('div');
+        sceneHeader.style.height = '230px'; // Spacer
+        sceneLaunchCol.appendChild(sceneHeader);
+        for (let i = 0; i < NUM_SCENES; i++) {
+            const sceneBtn = document.createElement('div');
+            sceneBtn.className = 'scene-launch-btn';
+            sceneBtn.innerText = `▶`;
+            sceneBtn.onclick = () => launchScene(i);
+            sceneLaunchCol.appendChild(sceneBtn);
+        }
+        mainContainer.appendChild(sceneLaunchCol);
+
+        // Track Columns
+        for (let i = 0; i < NUM_TRACKS; i++) {
+            const trackCol = document.createElement('div');
+            trackCol.className = 'daw-track-column';
+            trackCol.innerHTML = `
+                <div class="mixer-strip">
+                    <div class="track-name">TRACK ${i + 1}</div>
+                    <input type="range" class="pan-knob" min="-1" max="1" step="0.1" value="0" oninput="setPan(${i}, this.value)">
+                    <div class="mute-solo-group">
+                        <button class="btn-mute" id="mute-${i}" onclick="toggleMute(${i})">M</button>
+                        <button class="btn-solo" id="solo-${i}" onclick="toggleSolo(${i})">S</button>
+                    </div>
+                    <div class="channel-fx-group">
+                        <div class="fx-control"><span class="fx-label">COMP</span><input type="range" class="fx-knob" min="-60" max="0" value="-24" oninput="setFxParam(${i}, 'comp', 'threshold', this.value)"></div>
+                        <div class="fx-control"><span class="fx-label">FILT</span><input type="range" class="fx-knob" min="200" max="8000" value="8000" oninput="setFxParam(${i}, 'filt', 'frequency', this.value)"></div>
+                        <div class="fx-control"><span class="fx-label">EQ HI</span><input type="range" class="fx-knob" min="-12" max="12" value="0" oninput="setFxParam(${i}, 'eq_hi', 'gain', this.value)"></div>
+                        <div class="fx-control"><span class="fx-label">EQ MID</span><input type="range" class="fx-knob" min="-12" max="12" value="0" oninput="setFxParam(${i}, 'eq_mid', 'gain', this.value)"></div>
+                        <div class="fx-control"><span class="fx-label">EQ LOW</span><input type="range" class="fx-knob" min="-12" max="12" value="0" oninput="setFxParam(${i}, 'eq_low', 'gain', this.value)"></div>
+                    </div>
+                     <div class="channel-fx-group">
+                        <div class="fx-control"><span class="fx-label">SEND A</span><input type="range" class="fx-knob" min="0" max="1" value="0" step="0.05" oninput="setSend(${i}, 0, this.value)"></div>
+                        <div class="fx-control"><span class="fx-label">SEND B</span><input type="range" class="fx-knob" min="0" max="1" value="0" step="0.05" oninput="setSend(${i}, 1, this.value)"></div>
+                    </div>
+                </div>
+                <div class="clip-grid">
+                    ${Array.from({length: NUM_SCENES}).map((_, j) => `<div class="clip-slot" id="clip-${i}-${j}" onclick="handleClipClick(${i}, ${j})">+</div>`).join('')}
+                </div>
+                <div class="fader-section">
+                    <div class="meter-container"><div class="meter-level" id="meter-${i}"></div></div>
+                    <input type="range" class="fader" min="0" max="1.2" step="0.01" value="1" oninput="setVolume(${i}, this.value)">
+                </div>
+            `;
+            mainContainer.appendChild(trackCol);
+        }
+
+        // Master Channel
+        const masterCol = document.createElement('div');
+        masterCol.className = 'daw-track-column master-channel';
+        masterCol.innerHTML = `
+            <div class="mixer-strip" style="background:#222">
+                <div class="track-name" style="color:var(--accent)">MASTER</div>
+                 <div class="channel-fx-group">
+                    <div class="fx-control"><span class="fx-label">RVB LVL</span><input type="range" class="fx-knob" min="0" max="1" value="0.3" step="0.05" oninput="master.sends[0].gain.value = this.value"></div>
+                    <div class="fx-control"><span class="fx-label">DLY LVL</span><input type="range" class="fx-knob" min="0" max="1" value="0.3" step="0.05" oninput="master.sends[1].gain.value = this.value"></div>
+                </div>
+            </div>
+            <div class="fader-section" style="margin-top: 367px;">
+                <div class="meter-container"><div class="meter-level" id="meter-master"></div></div>
+                <input type="range" class="fader" min="0" max="1.2" step="0.01" value="1" oninput="master.gain.gain.value = this.value">
+            </div>
+        `;
+        mainContainer.appendChild(masterCol);
+    }
+
+    async function initAudio() {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        await audioCtx.resume();
+        
+        // Master Bus
+        master.gain = audioCtx.createGain();
+        master.meter = audioCtx.createAnalyser();
+        master.gain.connect(master.meter).connect(audioCtx.destination);
+        
+        // Send/Return Busses
+        master.sends = [audioCtx.createGain(), audioCtx.createGain()]; // Reverb, Delay
+        const reverb = audioCtx.createConvolver(); // Simple impulse
+        const delay = audioCtx.createDelay(1);
+        const feedback = audioCtx.createGain();
+        feedback.gain.value = 0.5;
+        delay.connect(feedback).connect(delay);
+        master.sends[0].connect(reverb).connect(master.gain);
+        master.sends[1].connect(delay).connect(master.gain);
+
+        for (let i = 0; i < NUM_TRACKS; i++) {
+            const track = {
+                clips: new Array(NUM_SCENES).fill(null),
+                source: null, activeClip: -1, isMuted: false, isSoloed: false, volume: 1,
+                // Create audio nodes for the channel strip
+                comp: audioCtx.createDynamicsCompressor(),
+                filt: audioCtx.createBiquadFilter(),
+                eq_hi: audioCtx.createBiquadFilter(),
+                eq_mid: audioCtx.createBiquadFilter(),
+                eq_low: audioCtx.createBiquadFilter(),
+                panner: audioCtx.createStereoPanner(),
+                gain: audioCtx.createGain(),
+                soloGain: audioCtx.createGain(),
+                meter: audioCtx.createAnalyser(),
+                sendGains: [audioCtx.createGain(), audioCtx.createGain()]
+            };
+            
+            // Set default types/values
+            track.eq_hi.type = "highshelf"; track.eq_hi.frequency.value = 3000;
+            track.eq_mid.type = "peaking"; track.eq_mid.frequency.value = 1000;
+            track.eq_low.type = "lowshelf"; track.eq_low.frequency.value = 300;
+            
+            // Connect channel strip chain
+            track.comp.connect(track.filt).connect(track.eq_low).connect(track.eq_mid).connect(track.eq_hi)
+                .connect(track.panner).connect(track.gain).connect(track.soloGain);
+                
+            // Main output
+            track.soloGain.connect(track.meter).connect(master.gain);
+            // Send outputs
+            track.soloGain.connect(track.sendGains[0]).connect(master.sends[0]);
+            track.soloGain.connect(track.sendGains[1]).connect(master.sends[1]);
+
+            tracks.push(track);
+        }
+        document.getElementById('engine-status').innerText = "STATUS: READY";
+        document.getElementById('start-btn').style.display = 'none';
+        meterId = requestAnimationFrame(updateMeters);
+    }
+    
+    // UI Functions
+    window.handleClipClick = (track, scene) => {
+        if (!audioCtx) return;
+        if (tracks[track].clips[scene]) playClip(track, scene); else loadClip(track, scene);
+    };
+    
+    async function loadClip(trackIndex, sceneIndex) {
+        const input = document.createElement('input'); input.type = 'file'; input.accept = 'audio/*';
+        input.onchange = async (e) => {
+            const file = e.target.files[0];
+            const buffer = await audioCtx.decodeAudioData(await file.arrayBuffer());
+            tracks[trackIndex].clips[sceneIndex] = buffer;
+            document.getElementById(`clip-${trackIndex}-${sceneIndex}`).innerText = file.name.substring(0, 8);
+            document.getElementById(`clip-${trackIndex}-${sceneIndex}`).classList.add('loaded');
+        };
+        input.click();
+    }
+    
+    function playClip(trackIndex, sceneIndex) {
+        const track = tracks[trackIndex];
+        if (track.source) track.source.stop();
+        if (track.activeClip > -1) document.getElementById(`clip-${trackIndex}-${track.activeClip}`).classList.remove('playing');
+        if (track.activeClip === sceneIndex) { track.activeClip = -1; return; }
+
+        track.source = audioCtx.createBufferSource();
+        track.source.buffer = track.clips[sceneIndex];
+        track.source.loop = true;
+        track.source.connect(track.comp); // Connect to start of FX chain
+        track.source.start(0);
+
+        track.activeClip = sceneIndex;
+        document.getElementById(`clip-${trackIndex}-${sceneIndex}`).classList.add('playing');
+    }
+
+    window.launchScene = (sceneIndex) => { for (let i = 0; i < NUM_TRACKS; i++) if (tracks[i].clips[sceneIndex]) playClip(i, sceneIndex); };
+    window.setVolume = (i, val) => { tracks[i].volume = val; if (!tracks[i].isMuted) tracks[i].gain.gain.value = val; };
+    window.setPan = (i, val) => { if(tracks[i]) tracks[i].panner.pan.value = val; };
+    window.setFxParam = (i, fx, param, val) => { if(tracks[i] && tracks[i][fx]) tracks[i][fx][param].value = val; };
+    window.setSend = (i, send, val) => { if(tracks[i]) tracks[i].sendGains[send].gain.value = val; };
+    window.toggleMute = (i) => { const t=tracks[i]; t.isMuted=!t.isMuted; document.getElementById(`mute-${i}`).classList.toggle('active',t.isMuted); t.gain.gain.value = t.isMuted?0:t.volume; };
+    window.toggleSolo = (i) => { const t=tracks[i]; t.isSoloed=!t.isSoloed; document.getElementById(`solo-${i}`).classList.toggle('active',t.isSoloed); const anySolo=tracks.some(tr=>tr.isSoloed); tracks.forEach(tr=>tr.soloGain.gain.value = anySolo?(tr.isSoloed?1:0):1); };
+
+    function updateMeters() {
+        tracks.forEach((track, i) => { if(!track.meter) return; const data=new Uint8Array(track.meter.frequencyBinCount); track.meter.getByteTimeDomainData(data); let s=0; for(const a of data)s+=((a/128)-1)**2; const rms=Math.sqrt(s/data.length); const db=20*Math.log10(rms); document.getElementById(`meter-${i}`).style.height = `${Math.max(0,Math.min(100,(db+60)*1.66))}%`; });
+        if(master.meter){ const data=new Uint8Array(master.meter.frequencyBinCount); master.meter.getByteTimeDomainData(data); let s=0; for(const a of data)s+=((a/128)-1)**2; const rms=Math.sqrt(s/data.length); const db=20*Math.log10(rms); document.getElementById('meter-master').style.height = `${Math.max(0,Math.min(100,(db+60)*1.66))}%`; }
+        meterId = requestAnimationFrame(updateMeters);
+    }
+
+    setupUI();
+    document.getElementById('start-btn').addEventListener('click', initAudio);
+
+</script>
+</body>
+</html>

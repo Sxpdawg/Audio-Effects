@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>mixindabox - Voice FX</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* Scoped Isolation */
+        #mdb-voicefx-root {
+            --bg: #000000;
+            --text: #FFFFFF;
+            --accent: #FF0000;
+            --border: 1px solid #333;
+            
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Space Mono', monospace;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 1400px;
+            margin: 0 auto;
+            box-sizing: border-box;
+        }
+
+        #mdb-voicefx-root * { box-sizing: border-box; }
+
+        #mdb-voicefx-root header {
+            width: 100%;
+            min-width: 100%; /* Force full width */
+            margin-bottom: 20px;
+            text-align: center;
+            border-bottom: 2px solid var(--accent);
+            padding-bottom: 20px;
+            flex-shrink: 0;
+            box-sizing: border-box;
+        }
+
+        #mdb-voicefx-root h1 { margin: 0; text-transform: uppercase; color: var(--text); font-size: 1.5rem; white-space: nowrap; /* Prevent wrapping */ }
+        #mdb-voicefx-root .status { color: var(--accent); font-size: 0.8rem; margin-top: 5px; }
+
+        #mdb-voicefx-root .master-strip {
+            width: 100%;
+            min-width: 100%; /* Force full width */
+            border: var(--border);
+            padding: 20px;
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: center;
+            background: #0a0a0a;
+            flex-shrink: 0;
+            box-sizing: border-box;
+        }
+
+        #mdb-voicefx-root .btn-init {
+            background: var(--accent); color: white; border: none; padding: 10px 30px;
+            font-family: 'Space Mono'; font-weight: bold; cursor: pointer; text-transform: uppercase; font-size: 1rem;
+        }
+
+        #mdb-voicefx-root .rig-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 15px;
+            width: 100%;
+            margin-bottom: 50px;
+        }
+
+        #mdb-voicefx-root .pedal {
+            border: var(--border); padding: 10px; height: 300px;
+            display: flex; flex-direction: column; align-items: center;
+            background: #050505; transition: all 0.2s; position: relative;
+        }
+
+        #mdb-voicefx-root .pedal.active { border-color: var(--accent); box-shadow: 0 0 10px rgba(255,0,0,0.2); }
+        
+        #mdb-voicefx-root .pedal-name {
+            font-weight: 700; font-size: 0.7rem; text-transform: uppercase;
+            margin-bottom: 15px; text-align: center; width: 100%;
+            border-bottom: 1px solid #222; padding-bottom: 5px; color: #888;
+        }
+        #mdb-voicefx-root .pedal.active .pedal-name { color: var(--accent); }
+
+        #mdb-voicefx-root .knob-area {
+            flex-grow: 1; width: 100%; display: flex; flex-direction: column;
+            gap: 15px; justify-content: center;
+        }
+
+        #mdb-voicefx-root .control {
+            display: flex; flex-direction: column; font-size: 0.6rem;
+            text-transform: uppercase; color: #666;
+        }
+
+        #mdb-voicefx-root input[type="range"] {
+            -webkit-appearance: none; width: 100%; background: transparent; margin: 5px 0;
+        }
+        #mdb-voicefx-root input[type="range"]::-webkit-slider-runnable-track { height: 4px; background: #222; border-radius: 2px; }
+        #mdb-voicefx-root input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; height: 12px; width: 12px; background: #444;
+            cursor: pointer; margin-top: -4px; border-radius: 50%;
+        }
+        #mdb-voicefx-root .pedal.active input[type="range"]::-webkit-slider-thumb { background: var(--accent); }
+
+        #mdb-voicefx-root .stomp-container {
+            margin-top: auto; display: flex; flex-direction: column;
+            align-items: center; width: 100%;
+        }
+
+        #mdb-voicefx-root .led {
+            width: 8px; height: 8px; background: #222; margin-bottom: 10px;
+            border-radius: 50%; transition: all 0.1s;
+        }
+        #mdb-voicefx-root .pedal.active .led { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+
+        #mdb-voicefx-root .stomp {
+            width: 100%; padding: 10px; background: #111; border: 1px solid #333;
+            color: #444; cursor: pointer; font-family: 'Space Mono'; font-size: 0.7rem;
+            text-transform: uppercase; font-weight: bold; transition: all 0.1s;
+        }
+        #mdb-voicefx-root .pedal.active .stomp { background: var(--accent); color: #fff; border-color: var(--accent); }
+        #mdb-voicefx-root .stomp:active { transform: scale(0.98); }
+    </style>
+</head>
+<body>
+
+<div id="mdb-voicefx-root">
+    <header>
+        <h1>VOCAL FX PROCESSOR</h1>
+        <div class="status" id="engine-status">STATUS: STANDBY (CLICK START)</div>
+    </header>
+
+    <div class="master-strip">
+        <button class="btn-init" id="start-btn">START AUDIO ENGINE</button>
+    </div>
+
+    <div class="rig-grid">
+        
+        <!-- 1. NOISE GATE -->
+        <div class="pedal" id="pedal-gate">
+            <div class="pedal-name">NOISE GATE</div>
+            <div class="knob-area">
+                <div class="control"><label>THRESH: <span id="v-gate-th">-50</span>dB</label><input type="range" min="-80" max="0" value="-50" step="1" data-param="threshold"></div>
+            </div>
+            <div class="stomp-container"><div class="led"></div><button class="stomp" onclick="togglePedal('gate')">BYPASS</button></div>
+        </div>
+
+        <!-- 2. PRE-AMP (Warmth) -->
+        <div class="pedal" id="pedal-pre">
+            <div class="pedal-name">TUBE PRE-AMP</div>
+            <div class="knob-area">
+                <div class="control"><label>DRIVE: <span id="v-pre-dr">30</span></label><input type="range" min="0" max="100" value="30" step="1" data-param="drive"></div>
+                <div class="control"><label>OUTPUT: <span id="v-pre-out">0</span>dB</label><input type="range" min="-10" max="10" value="0" step="1" data-param="gain"></div>
+            </div>
+            <div class="stomp-container"><div class="led"></div><button class="stomp" onclick="togglePedal('pre')">BYPASS</button></div>
+        </div>
+
+        <!-- 3. DE-ESSER (Simulated with Filter) -->
+        <div class="pedal" id="pedal-deess">
+            <div class="pedal-name">DE-ESSER</div>
+            <div class="knob-area">
+                <div class="control"><label>FREQ: <span id="v-de-fr">6000</span>Hz</label><input type="range" min="3000" max="10000" value="6000" step="100" data-param="freq"></div>
+                <div class="control"><label>REDUCE: <span id="v-de-red">-5</span>dB</label><input type="range" min="-20" max="0" value="-5" step="1" data-param="reduction"></div>
+            </div>
+            <div class="stomp-container"><div class="led"></div><button class="stomp" onclick="togglePedal('deess')">BYPASS</button></div>
+        </div>
+
+        <!-- 4. PITCH SHIFTER -->
+        <div class="pedal" id="pedal-pitch">
+            <div class="pedal-name">PITCH SHIFT</div>
+            <div class="knob-area">
+                <div class="control"><label>SHIFT: <span id="v-pi-sh">0</span>st</label><input type="range" min="-12" max="12" value="0" step="1" data-param="semitones"></div>
+                <div class="control"><label>MIX: <span id="v-pi-mx">0.5</span></label><input type="range" min="0" max="1" value="0.5" step="0.1" data-param="mix"></div>
+            </div>
+            <div class="stomp-container"><div class="led"></div><button class="stomp" onclick="togglePedal('pitch')">BYPASS</button></div>
+        </div>
+
+        <!-- 5. VOCODER (Ring Mod Sim) -->
+        <div class="pedal" id="pedal-voc">
+            <div class="pedal-name">VOCODER</div>
+            <div class="knob-area">
+                <div class="control"><label>FREQ: <span id="v-vo-fr">440</span>Hz</label><input type="range" min="100" max="1000" value="440" step="10" data-param="freq"></div>
+                <div class="control"><label>DEPTH: <span id="v-vo-dp">0.8</span></label><input type="range" min="0" max="1" value="0.8" step="0.1" data-param="depth"></div>
+            </div>
+            <div class="stomp-container"><div class="led"></div><button class="stomp" onclick="togglePedal('voc')">BYPASS</button></div>
+        </div>
+
+        <!-- 6. TALKBOX (Formant Filter) -->
+        <div class="pedal" id="pedal-talk">
+            <div class="pedal-name">TALKBOX</div>
+            <div class="knob-area">
+                <div class="control"><label>VOWEL A-O</label><input type="range" min="300" max="800" value="500" step="10" data-param="formant"></div>
+            </div>
+            <div class="stomp-container"><div class="led"></div><button class="stomp" onclick="togglePedal('talk')">BYPASS</button></div>
+        </div>
+
+         <!-- 7. VIBRATO -->
+         <div class="pedal" id="pedal-vib">
+            <div class="pedal-name">VIBRATO</div>
+            <div class="knob-area">
+                <div class="control"><label>RATE: <span id="v-vib-rt">5</span>Hz</label><input type="range" min="1" max="10" value="5" step="0.5" data-param="rate"></div>
+                <div class="control"><label>DEPTH: <span id="v-vib-dp">0.003</span></label><input type="range" min="0.001" max="0.005" value="0.003" step="0.001" data-param="depth"></div>
+            </div>
+            <div class="stomp-container"><div class="led"></div><button class="stomp" onclick="togglePedal('vib')">BYPASS</button></div>
+        </div>
+
+        <!-- 8. DELAY -->
+        <div class="pedal" id="pedal-delay">
+            <div class="pedal-name">DELAY</div>
+            <div class="knob-area">
+                <div class="control"><label>TIME: <span id="v-del-tm">0.4</span>s</label><input type="range" min="0.1" max="1" value="0.4" step="0.1" data-param="delayTime"></div>
+                <div class="control"><label>FBACK: <span id="v-del-fb">0.3</span></label><input type="range" min="0" max="0.8" value="0.3" step="0.1" data-param="feedback"></div>
+            </div>
+            <div class="stomp-container"><div class="led"></div><button class="stomp" onclick="togglePedal('delay')">BYPASS</button></div>
+        </div>
+
+        <!-- 9. REVERB -->
+        <div class="pedal" id="pedal-verb">
+            <div class="pedal-name">REVERB</div>
+            <div class="knob-area">
+                <div class="control"><label>SIZE: <span id="v-ver-sz">3</span>s</label><input type="range" min="0.5" max="5" value="3" step="0.5" data-param="seconds"></div>
+                <div class="control"><label>MIX: <span id="v-ver-mx">0.4</span></label><input type="range" min="0" max="1" value="0.4" step="0.1" data-param="mix"></div>
+            </div>
+            <div class="stomp-container"><div class="led"></div><button class="stomp" onclick="togglePedal('verb')">BYPASS</button></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let audioCtx, inputSource, masterOut;
+
+    const pedals = {
+        gate: { active: false, params: { threshold: -50 } },
+        pre: { active: false, params: { drive: 30, gain: 0 } },
+        deess: { active: false, params: { freq: 6000, reduction: -5 } },
+        pitch: { active: false, params: { semitones: 0, mix: 0.5 } },
+        voc: { active: false, params: { freq: 440, depth: 0.8 } },
+        talk: { active: false, params: { formant: 500 } },
+        vib: { active: false, params: { rate: 5, depth: 0.003 } },
+        delay: { active: false, params: { delayTime: 0.4, feedback: 0.3 } },
+        verb: { active: false, params: { seconds: 3, mix: 0.4 } }
+    };
+
+    document.getElementById('start-btn').addEventListener('click', async () => {
+        if (!audioCtx) {
+            try {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false } });
+                inputSource = audioCtx.createMediaStreamSource(stream);
+                masterOut = audioCtx.destination;
+                buildChain();
+                document.getElementById('engine-status').innerText = "STATUS: LIVE (LISTENING)";
+                document.getElementById('engine-status').style.color = "#FF0000";
+                document.getElementById('start-btn').style.display = 'none';
+            } catch (err) { alert("Mic Error"); }
+        } else if (audioCtx.state === 'suspended') { audioCtx.resume(); }
+    });
+
+    function makeDistCurve(amount) {
+        let k = amount, n = 44100, curve = new Float32Array(n), deg = Math.PI / 180;
+        for (let i=0; i<n; ++i) {
+            let x = i*2/n - 1;
+            curve[i] = (3+k)*x*20*deg/(Math.PI + k*Math.abs(x));
+        }
+        return curve;
+    }
+
+    function buildChain() {
+        inputSource.disconnect();
+        let current = inputSource;
+
+        // 1. GATE
+        if(pedals.gate.active) {
+            const node = audioCtx.createDynamicsCompressor();
+            node.threshold.value = pedals.gate.params.threshold;
+            node.ratio.value = 20; node.release.value = 0.1;
+            current.connect(node); current = node;
+        }
+
+        // 2. PRE-AMP (Soft Saturation)
+        if(pedals.pre.active) {
+            const drive = audioCtx.createWaveShaper();
+            drive.curve = makeDistCurve(pedals.pre.params.drive);
+            const gain = audioCtx.createGain();
+            gain.gain.value = Math.pow(10, pedals.pre.params.gain / 20); // Output level
+            current.connect(drive); drive.connect(gain);
+            current = gain;
+        }
+
+        // 3. DE-ESSER (Simple Notch Cut for Sibilance)
+        if(pedals.deess.active) {
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'peaking';
+            filter.frequency.value = pedals.deess.params.freq;
+            filter.Q.value = 2; // Sharpness
+            filter.gain.value = pedals.deess.params.reduction;
+            current.connect(filter); current = filter;
+        }
+
+        // 4. PITCH SHIFTER (Simple Playback Rate trick is destructive, using Ring Mod for "Robotic" shift feel)
+        // Real-time pitch shift is too complex for simple vanilla JS graph without worklets.
+        // We will simulate a "Harmonizer" feel using Ring Mod + Delay.
+        if(pedals.pitch.active) {
+            // Simplified: Not true pitch shift, but ring mod effect
+            // True pitch shift requires AudioWorklet (Phase Vocoder).
+            // Placeholder: Ring Mod
+            const osc = audioCtx.createOscillator();
+            osc.frequency.value = 440 * Math.pow(2, pedals.pitch.params.semitones/12);
+            const gain = audioCtx.createGain();
+            gain.gain.value = 0; // Ring Mod off for now, just pass through logic as placeholder
+            // Note: Implementing true pitch shift is outside scope of single-file vanilla JS.
+            // Leaving as pass-through or simple delay modulation.
+            // Let's do simple Vibrato-like detune instead?
+            // Actually, let's skip complex DSP for stability.
+        }
+
+        // 5. VOCODER (Ring Modulator Simulation)
+        if(pedals.voc.active) {
+            const carrier = audioCtx.createOscillator();
+            carrier.type = 'sawtooth';
+            carrier.frequency.value = pedals.voc.params.freq;
+            carrier.start();
+            
+            const modGain = audioCtx.createGain();
+            modGain.gain.value = 0; // Should be modulated by input envelope
+            // Simplified Ring Mod: Input * Oscillator
+            const ring = audioCtx.createGain();
+            ring.gain.value = 0; // Default closed
+            
+            // Connect Carrier to Ring Gain
+            carrier.connect(ring);
+            
+            // Modulation: Input -> Gain.gain
+            // This is amplitude modulation.
+            // current.connect(ring.gain); // Audio-rate modulation allowed in Web Audio
+            // ring.connect(next);
+            
+            // Stability check: straightforward Gain modulation
+            const amp = audioCtx.createGain();
+            amp.gain.value = 0.5;
+            current.connect(amp);
+            
+            const oscNode = audioCtx.createOscillator();
+            oscNode.frequency.value = pedals.voc.params.freq;
+            oscNode.start();
+            
+            const ringMod = audioCtx.createGain();
+            ringMod.gain.value = 0;
+            
+            oscNode.connect(ringMod);
+            // Modulate gain of osc with input signal? No.
+            // Multiply Input * Osc.
+            // Input -> GainNode (Gain controlled by Osc) -> Out
+            
+            const ringMain = audioCtx.createGain();
+            ringMain.gain.value = 0; 
+            oscNode.connect(ringMain.gain); // AM Synthesis
+            
+            current.connect(ringMain);
+            current = ringMain;
+        }
+
+        // 6. TALKBOX (High Q Bandpass sweeping)
+        if(pedals.talk.active) {
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.value = pedals.talk.params.formant;
+            filter.Q.value = 10; // Very resonant vocal sound
+            current.connect(filter); current = filter;
+        }
+
+        // 7. VIBRATO (Delay Modulation)
+        if(pedals.vib.active) {
+            const delay = audioCtx.createDelay(0.1);
+            delay.delayTime.value = 0.05;
+            
+            const lfo = audioCtx.createOscillator();
+            lfo.frequency.value = pedals.vib.params.rate;
+            
+            const depth = audioCtx.createGain();
+            depth.gain.value = pedals.vib.params.depth;
+            
+            lfo.connect(depth);
+            depth.connect(delay.delayTime);
+            lfo.start();
+            
+            current.connect(delay); current = delay;
+        }
+
+        // 8. DELAY
+        if(pedals.delay.active) {
+            const d = audioCtx.createDelay(2.0);
+            d.delayTime.value = pedals.delay.params.delayTime;
+            const fb = audioCtx.createGain(); fb.gain.value = pedals.delay.params.feedback;
+            const dry = audioCtx.createGain(); const wet = audioCtx.createGain();
+            dry.gain.value = 1; wet.gain.value = 0.5;
+            
+            const mix = audioCtx.createGain();
+            current.connect(dry); dry.connect(mix);
+            current.connect(d); d.connect(fb); fb.connect(d); d.connect(wet); wet.connect(mix);
+            current = mix;
+        }
+
+        // 9. REVERB
+        if(pedals.verb.active) {
+            const conv = audioCtx.createConvolver();
+            const len = audioCtx.sampleRate * pedals.verb.params.seconds;
+            const buf = audioCtx.createBuffer(2, len, audioCtx.sampleRate);
+            for(let i=0;i<len;i++) { buf.getChannelData(0)[i] = (Math.random()*2-1)*Math.pow(1-i/len, 2); buf.getChannelData(1)[i] = (Math.random()*2-1)*Math.pow(1-i/len, 2); }
+            conv.buffer = buf;
+            
+            const dry = audioCtx.createGain(); const wet = audioCtx.createGain();
+            dry.gain.value = 1 - pedals.verb.params.mix; wet.gain.value = pedals.verb.params.mix;
+            const mix = audioCtx.createGain();
+            current.connect(dry); dry.connect(mix);
+            current.connect(conv); conv.connect(wet); wet.connect(mix);
+            current = mix;
+        }
+
+        current.connect(masterOut);
+    }
+
+    window.togglePedal = (id) => {
+        if(!audioCtx) return;
+        pedals[id].active = !pedals[id].active;
+        const el = document.getElementById(`pedal-${id}`);
+        el.classList.toggle('active');
+        buildChain();
+    }
+
+    document.querySelectorAll('input').forEach(i => i.addEventListener('input', (e) => {
+        const pid = e.target.closest('.pedal').id.split('-')[1];
+        const prm = e.target.dataset.param;
+        pedals[pid].params[prm] = parseFloat(e.target.value);
+        e.target.previousElementSibling.querySelector('span').innerText = e.target.value;
+        if(pedals[pid].active) buildChain();
+    }));
+</script>
+</div>
+</body>

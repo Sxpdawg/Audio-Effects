@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>mixindabox | Frequency Tool</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* --- BRANDING CORE --- */
+        body {
+            background-color: #000000;
+            color: #FFFFFF;
+            font-family: 'Space Mono', monospace;
+            padding: 40px 20px;
+            margin: 0;
+        }
+
+        .tool-container {
+            max-width: 700px;
+            margin: 0 auto;
+            border: 2px solid #FFFFFF;
+            padding: 2.5rem;
+            background-color: #000000;
+        }
+
+        h2 {
+            text-transform: uppercase;
+            border-bottom: 2px solid #FF0000;
+            padding-bottom: 10px;
+            margin-top: 0;
+            letter-spacing: 3px;
+        }
+
+        /* --- CALCULATOR SECTION --- */
+        .calc-box {
+            background: #111;
+            padding: 20px;
+            margin: 20px 0;
+            border: 1px solid #333;
+            text-align: center;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        select, input {
+            background: #000;
+            color: #FFF;
+            border: 1px solid #FF0000;
+            padding: 10px;
+            font-family: 'Space Mono', monospace;
+            font-size: 1.1rem;
+            border-radius: 0;
+        }
+
+        .freq-display {
+            font-size: 3rem;
+            font-weight: bold;
+            color: #FF0000;
+            margin: 10px 0;
+        }
+
+        .hz-label { font-size: 1rem; color: #888; text-transform: uppercase; }
+
+        /* --- GRID LIST (Avoiding Tables) --- */
+        .freq-grid-header {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            padding: 10px;
+            border-bottom: 2px solid #FFFFFF;
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 0.8rem;
+            color: #FF0000;
+        }
+
+        .freq-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            padding: 12px 10px;
+            border-bottom: 1px solid #222;
+            font-size: 0.9rem;
+        }
+
+        .freq-row:hover { background: #111; }
+
+        .footer-tag {
+            margin-top: 40px;
+            font-size: 0.9rem;
+            text-align: center;
+            letter-spacing: 5px;
+            border-top: 1px solid #222;
+            padding-top: 20px;
+            font-weight: bold;
+        }
+
+        /* Responsive */
+        @media (max-width: 500px) {
+            .freq-display { font-size: 2rem; }
+            .input-row { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="tool-container">
+    <h2>Frequency Finder</h2>
+    
+    <div class="calc-box">
+        <label style="font-size: 0.7rem; color: #888; display: block; margin-bottom: 10px; text-transform: uppercase;">Select Note & Octave</label>
+        <div class="input-row">
+            <select id="noteSelect" onchange="calculateFreq()">
+                <option value="0">C</option><option value="1">C#</option>
+                <option value="2">D</option><option value="3">D#</option>
+                <option value="4">E</option><option value="5">F</option>
+                <option value="6">F#</option><option value="7">G</option>
+                <option value="8">G#</option><option value="9">A</option>
+                <option value="10">A#</option><option value="11">B</option>
+            </select>
+            <select id="octaveSelect" onchange="calculateFreq()">
+                <option value="0">Oct 0</option><option value="1">Oct 1</option>
+                <option value="2">Oct 2</option><option value="3">Oct 3</option>
+                <option value="4" selected>Oct 4</option><option value="5">Oct 5</option>
+                <option value="6">Oct 6</option><option value="7">Oct 7</option>
+                <option value="8">Oct 8</option>
+            </select>
+        </div>
+        <div class="freq-display" id="resultHz">440.00</div>
+        <div class="hz-label">Hertz (Hz)</div>
+    </div>
+
+    <div style="margin-top: 30px;">
+        <label style="font-size: 0.7rem; color: #888; text-transform: uppercase; letter-spacing: 1px;">Common Reference Frequencies</label>
+        <div class="freq-grid-header">
+            <span>Note</span>
+            <span>Frequency</span>
+            <span>Range</span>
+        </div>
+        
+        <div id="referenceList">
+            </div>
+    </div>
+
+    <div class="footer-tag">mixindabox</div>
+</div>
+
+<script>
+    const notes = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    
+    function calculateFreq() {
+        const n = parseInt(document.getElementById('noteSelect').value);
+        const oct = parseInt(document.getElementById('octaveSelect').value);
+        
+        // MIDI Note Number formula: (Octave + 1) * 12 + NoteIndex
+        const midiNote = (oct + 1) * 12 + n;
+        
+        // Frequency formula: f = 440 * 2^((n-69)/12)
+        const freq = 440 * Math.pow(2, (midiNote - 69) / 12);
+        
+        document.getElementById('resultHz').innerText = freq.toFixed(2);
+    }
+
+    function populateReference() {
+        const refList = document.getElementById('referenceList');
+        const standardRefs = [
+            { n: "E1", f: "41.20", r: "Sub Bass" },
+            { n: "C2", f: "65.41", r: "Bass" },
+            { n: "A2", f: "110.00", r: "Low Mid" },
+            { n: "E3", f: "164.81", r: "Low Mid" },
+            { n: "A4", f: "440.00", r: "Tuning A" },
+            { n: "C5", f: "523.25", r: "High Mid" },
+            { n: "E6", f: "1318.51", r: "Presence" }
+        ];
+
+        refList.innerHTML = standardRefs.map(item => `
+            <div class="freq-row">
+                <span style="font-weight: bold;">${item.n}</span>
+                <span style="color: #FF0000;">${item.f} Hz</span>
+                <span style="color: #666; font-size: 0.7rem;">${item.r}</span>
+            </div>
+        `).join('');
+    }
+
+    // Initialize
+    calculateFreq();
+    populateReference();
+</script>
+
+</body>
+</html>

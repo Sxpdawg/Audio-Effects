@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>mixindabox - Ultimate Guitar Rig</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #000000;
+            --text: #FFFFFF;
+            --accent: #FF0000;
+            --border: 2px solid #FFFFFF;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Space Mono', monospace;
+            margin: 0;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* Layout Grid */
+        .rig-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 15px;
+            width: 100%;
+            max-width: 1400px;
+            margin-bottom: 50px;
+        }
+
+        /* Master Strip */
+        .master-strip {
+            width: 100%;
+            max-width: 1400px;
+            border: var(--border);
+            padding: 20px;
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #111;
+        }
+
+        /* Pedal Styling */
+        .pedal {
+            border: var(--border);
+            padding: 15px;
+            height: 340px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: var(--bg);
+            transition: border-color 0.2s;
+        }
+
+        .pedal.active { border-color: var(--accent); }
+
+        .pedal-name {
+            font-weight: 700;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 15px;
+            text-align: center;
+            width: 100%;
+            border-bottom: 1px solid #333;
+            padding-bottom: 5px;
+        }
+
+        /* Knob & Slider styling */
+        .knob-area {
+            flex-grow: 1;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .control {
+            display: flex;
+            flex-direction: column;
+            font-size: 0.6rem;
+            text-transform: uppercase;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+            margin: 5px 0;
+        }
+
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 2px;
+            background: #444;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 12px;
+            width: 12px;
+            background: var(--accent);
+            cursor: pointer;
+            margin-top: -5px;
+            border-radius: 0;
+        }
+
+        /* Stomp Button */
+        .stomp {
+            width: 40px;
+            height: 40px;
+            background: #222;
+            border: 1px solid var(--text);
+            cursor: pointer;
+            position: relative;
+            margin-top: 10px;
+        }
+
+        .stomp.on { background: var(--accent); }
+
+        .led {
+            width: 6px;
+            height: 6px;
+            background: #222;
+            margin-bottom: 5px;
+        }
+
+        .led.on { 
+            background: var(--accent); 
+            box-shadow: 0 0 8px var(--accent);
+        }
+
+        /* Specific Component: Tuner */
+        .tuner-display {
+            width: 100%;
+            height: 40px;
+            background: #111;
+            border: 1px solid #333;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--accent);
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+        }
+
+        /* Global Header */
+        header { width: 100%; max-width: 1400px; margin-bottom: 20px; }
+        h1 { font-size: 2rem; margin: 0; text-transform: uppercase; color: var(--accent); }
+        
+        footer { margin-top: 50px; letter-spacing: 5px; text-transform: uppercase; font-size: 0.8rem; }
+
+        .btn-init {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-family: 'Space Mono';
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+
+        .status-bar { font-size: 0.7rem; margin-top: 10px; color: #666; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>ULTIMATE RIG v2.0</h1>
+        <div class="status-bar" id="audio-status">ENGINE STATUS: OFFLINE</div>
+    </header>
+
+    <div class="master-strip">
+        <div style="display: flex; gap: 40px;">
+            <div class="control" style="width: 150px;">
+                <label>INPUT GAIN</label>
+                <input type="range" min="0" max="100" value="50">
+            </div>
+            <div class="control" style="width: 150px;">
+                <label>MASTER VOL</label>
+                <input type="range" min="0" max="100" value="80">
+            </div>
+        </div>
+        <button class="btn-init" onclick="initRig()">START ENGINE</button>
+    </div>
+
+    <div class="rig-grid">
+        <div class="pedal">
+            <div class="pedal-name">Noise Gate</div>
+            <div class="knob-area">
+                <div class="control"><label>Threshold</label><input type="range"></div>
+                <div class="control"><label>Release</label><input type="range"></div>
+            </div>
+            <div class="led"></div><button class="stomp" onclick="toggle(this)"></button>
+        </div>
+
+        <div class="pedal">
+            <div class="pedal-name">Compressor</div>
+            <div class="knob-area">
+                <div class="control"><label>Ratio</label><input type="range"></div>
+                <div class="control"><label>Attack</label><input type="range"></div>
+            </div>
+            <div class="led"></div><button class="stomp" onclick="toggle(this)"></button>
+        </div>
+
+        <div class="pedal">
+            <div class="pedal-name">Tuner / DI</div>
+            <div class="tuner-display">440Hz</div>
+            <div class="knob-area">
+                <div class="control"><label>DI Mode</label><input type="range" min="0" max="1"></div>
+            </div>
+            <div class="led"></div><button class="stomp" onclick="toggle(this)"></button>
+        </div>
+
+        <div class="pedal">
+            <div class="pedal-name">Boost / EQ</div>
+            <div class="knob-area">
+                <div class="control"><label>Level</label><input type="range"></div>
+                <div class="control"><label>Treble</label><input type="range"></div>
+                <div class="control"><label>Bass</label><input type="range"></div>
+            </div>
+            <div class="led"></div><button class="stomp" onclick="toggle(this)"></button>
+        </div>
+
+        <div class="pedal">
+            <div class="pedal-name">Tube Pre-Amp</div>
+            <div class="knob-area">
+                <div class="control"><label>Drive</label><input type="range"></div>
+                <div class="control"><label>Warmth</label><input type="range"></div>
+            </div>
+            <div class="led"></div><button class="stomp" onclick="toggle(this)"></button>
+        </div>
+
+        <div class="pedal">
+            <div class="pedal-name">Fuzz</div>
+            <div class="knob-area">
+                <div class="control"><label>Wool</label><input type="range"></div>
+                <div class="control"><label>Sustain</label><input type="range"></div>
+            </div>
+            <div class="led"></div><button class="stomp" onclick="toggle(this)"></button>
+        </div>
+
+        <div class="pedal">
+            <div class="pedal-name">Pitch / Octave</div>
+            <div class="knob-area">
+                <div class="control"><label>Shift</label><input type="range"></div>
+                <div class="control"><label>Mix</label><input type="range"></div>
+            </div>
+            <div class="led"></div><button class="stomp" onclick="toggle(this)"></button>
+        </div>
+
+        <div class="pedal">
+            <div class="pedal-name">Filter / Wah</div>
+            <div class="knob-area">
+                <div class="control"><label>Sweep</label><input type="range"></div>
+                <div class="control"><label>Reso</label><input type="range"></div>
+            </div>
+            <div class="led"></div><button class="stomp" onclick="toggle(this)"></button>
+        </div>
+
+        <div class="pedal">
+            <div class="pedal-name">Talk Box</div>
+            <div class="knob-area">
+                <div class="control"><label>Formant</label><input type="range"></div>
+                <div class="control"><label>Mouth</label><input type="range"></div>
+            </div>
+            <div class="led"></div><button class="stomp" onclick="toggle(this)"></button>
+        </div>
+
+        <div class="pedal">
+            <div class="pedal-name">Chorus / Flanger</div>
+            <div class="knob-area">
+                <div class="control"><label>Rate</label><input type="range"></div>
+                <div class="control"><label>Width</label><input type="range"></div>
+            </div>
+            <div class="led"></div><button class="stomp" onclick="toggle(this)"></button>
+        </div>
+
+        <div class="pedal">
+            <div class="pedal-name">Phaser / Vib</div>
+            <div class="knob-area">
+                <div class="control"><label>Speed</label><input type="range"></div>
+                <div class="control"><label>Feedback</label><input type="range"></div>
+            </div>
+            <div class="led"></div><button class="stomp" onclick="toggle(this)"></button>
+        </div>
+
+        <div class="pedal">
+            <div class="pedal-name">Delay / Looper</div>
+            <div class="knob-area">
+                <div class="control"><label>Time</label><input type="range"></div>
+                <div class="control"><label>Feedback</label><input type="range"></div>
+            </div>
+            <div class="led"></div><button class="stomp" onclick="toggle(this)"></button>
+        </div>
+
+        <div class="pedal">
+            <div class="pedal-name">Reverb</div>
+            <div class="knob-area">
+                <div class="control"><label>Decay</label><input type="range"></div>
+                <div class="control"><label>Damping</label><input type="range"></div>
+            </div>
+            <div class="led"></div><button class="stomp" onclick="toggle(this)"></button>
+        </div>
+
+        <div class="pedal">
+            <div class="pedal-name">Limiter</div>
+            <div class="knob-area">
+                <div class="control"><label>Ceiling</label><input type="range"></div>
+                <div class="control"><label>Makeup</label><input type="range"></div>
+            </div>
+            <div class="led"></div><button class="stomp" onclick="toggle(this)"></button>
+        </div>
+    </div>
+
+    <footer>mixindabox</footer>
+
+    <script>
+        function initRig() {
+            document.getElementById('audio-status').innerText = "ENGINE STATUS: LIVE (I/O ACTIVE)";
+            document.getElementById('audio-status').style.color = "#FF0000";
+        }
+
+        function toggle(btn) {
+            btn.classList.toggle('on');
+            btn.previousElementSibling.classList.toggle('on');
+            btn.parentElement.classList.toggle('active');
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>mixindabox - Ultimate Live Rig</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg: #000000; --text: #FFFFFF; --accent: #FF0000; }
+        * { box-sizing: border-box; border-radius: 0 !important; }
+        
+        body { 
+            background: var(--bg); 
+            color: var(--text); 
+            font-family: 'Space Mono', monospace; 
+            margin: 0; 
+            padding: 20px; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+        }
+
+        /* Visualizer */
+        #viz-container {
+            width: 100%;
+            max-width: 1200px;
+            height: 150px;
+            border: 2px solid var(--text);
+            margin-bottom: 20px;
+            background: #050505;
+        }
+
+        .master-bar {
+            width: 100%;
+            max-width: 1200px;
+            border: 2px solid var(--text);
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #0a0a0a;
+            margin-bottom: 20px;
+        }
+
+        .rig-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 15px;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        .pedal {
+            border: 2px solid var(--text);
+            padding: 15px;
+            height: 380px;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg);
+            position: relative;
+        }
+
+        .pedal.active { border-color: var(--accent); box-shadow: 0 0 10px rgba(255,0,0,0.3); }
+
+        .pedal-name {
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            border-bottom: 1px solid #333;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .control {
+            display: flex;
+            flex-direction: column;
+            font-size: 0.6rem;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+
+        input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: #444; }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 14px;
+            width: 14px;
+            background: var(--accent);
+            cursor: pointer;
+            margin-top: -6px;
+        }
+
+        .stomp {
+            width: 50px;
+            height: 50px;
+            background: #111;
+            border: 2px solid var(--text);
+            margin: auto auto 0 auto;
+            cursor: pointer;
+            transition: 0.1s;
+        }
+
+        .stomp.on { background: var(--accent); border-color: var(--accent); }
+
+        .btn-main {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-family: 'Space Mono';
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        footer { margin-top: 50px; letter-spacing: 5px; text-transform: uppercase; font-size: 0.8rem; padding: 20px; }
+        
+        .tuner-box {
+            background: #111;
+            color: var(--accent);
+            text-align: center;
+            padding: 5px;
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="master-bar">
+        <div>
+            <h1 style="margin:0; font-size: 1.5rem;">ULTIMATE RIG</h1>
+            <span id="status" style="font-size: 0.6rem; color: #666;">ENGINE: OFFLINE</span>
+        </div>
+        <div style="display:flex; gap: 20px;">
+            <div class="control" style="width:100px;"><label>GAIN</label><input type="range" id="global-gain" min="0" max="2" step="0.1" value="1"></div>
+            <div class="control" style="width:100px;"><label>MASTER</label><input type="range" id="global-master" min="0" max="1" step="0.1" value="0.7"></div>
+        </div>
+        <button class="btn-main" id="init-btn">INITIALIZE SYSTEM</button>
+    </div>
+
+    <canvas id="viz-container"></canvas>
+
+    <div class="rig-grid" id="pedal-board">
+        </div>
+
+    <footer>mixindabox</footer>
+
+    <script>
+        const pedalList = [
+            { name: "Noise Gate", controls: ["Thresh", "Floor"] },
+            { name: "Compressor", controls: ["Ratio", "Attack"] },
+            { name: "EQ", controls: ["Low", "Mid", "High"] },
+            { name: "Tuner", controls: ["Freq"], special: "tuner" },
+            { name: "Boost", controls: ["Db"] },
+            { name: "Pre-Amp", controls: ["Drive", "Warmth"] },
+            { name: "Fuzz", controls: ["Wool", "Sustain"] },
+            { name: "Tube", controls: ["Bias", "Sag"] },
+            { name: "Distortion", controls: ["Gain", "Tone"] },
+            { name: "DI Box", controls: ["Lift", "Gain"] },
+            { name: "Pitch Shifter", controls: ["Semi", "Mix"] },
+            { name: "Octave", controls: ["Sub", "Up"] },
+            { name: "Filter", controls: ["Cutoff", "Reso"] },
+            { name: "Wah Wah", controls: ["Sweep"] },
+            { name: "Talk Box", controls: ["Formant"] },
+            { name: "Chorus", controls: ["Rate", "Depth"] },
+            { name: "Flanger", controls: ["Speed", "Regen"] },
+            { name: "Phaser", controls: ["Stages", "Rate"] },
+            { name: "Vibrato", controls: ["Mod", "Speed"] },
+            { name: "Delay", controls: ["Time", "Feedback"] },
+            { name: "Reverb", controls: ["Decay", "Mix"] },
+            { name: "Looper", controls: ["Rec", "Play"] },
+            { name: "Limiter", controls: ["Ceiling", "Release"] }
+        ];
+
+        let audioCtx, analyser, source;
+        const canvas = document.getElementById('viz-container');
+        const canvasCtx = canvas.getContext('2d');
+
+        // Build the Board
+        const board = document.getElementById('pedal-board');
+        pedalList.forEach((p, i) => {
+            const el = document.createElement('div');
+            el.className = 'pedal';
+            el.id = `pedal-${i}`;
+            
+            let controlsHTML = '';
+            if(p.special === 'tuner') controlsHTML += `<div class="tuner-box">440.0</div>`;
+            
+            p.controls.forEach(c => {
+                controlsHTML += `
+                    <div class="control">
+                        <label>${c}</label>
+                        <input type="range" min="0" max="100" value="50">
+                    </div>`;
+            });
+
+            el.innerHTML = `
+                <div class="pedal-name">${p.name}</div>
+                <div style="flex-grow:1">${controlsHTML}</div>
+                <button class="stomp" onclick="togglePedal(${i})"></button>
+            `;
+            board.appendChild(el);
+        });
+
+        async function init() {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false } });
+            source = audioCtx.createMediaStreamSource(stream);
+            
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 2048;
+            
+            // Connect to destination
+            source.connect(analyser);
+            analyser.connect(audioCtx.destination);
+
+            document.getElementById('status').innerText = "ENGINE: LIVE";
+            document.getElementById('init-btn').style.display = 'none';
+            draw();
+        }
+
+        function togglePedal(id) {
+            const pedal = document.getElementById(`pedal-${id}`);
+            const btn = pedal.querySelector('.stomp');
+            pedal.classList.toggle('active');
+            btn.classList.toggle('on');
+            
+            // In a real implementation, you'd toggle the specific AudioNode bypass here.
+            console.log(`Pedal ${pedalList[id].name} Toggled`);
+        }
+
+        function draw() {
+            requestAnimationFrame(draw);
+            const bufferLength = analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+            analyser.getByteTimeDomainData(dataArray);
+
+            canvasCtx.fillStyle = '#000';
+            canvasCtx.fillRect(0, 0, canvas.width, canvas.height);
+            canvasCtx.lineWidth = 2;
+            canvasCtx.strokeStyle = '#FF0000';
+            canvasCtx.beginPath();
+
+            const sliceWidth = canvas.width * 1.0 / bufferLength;
+            let x = 0;
+
+            for (let i = 0; i < bufferLength; i++) {
+                const v = dataArray[i] / 128.0;
+                const y = v * canvas.height / 2;
+                if (i === 0) canvasCtx.moveTo(x, y);
+                else canvasCtx.lineTo(x, y);
+                x += sliceWidth;
+            }
+            canvasCtx.lineTo(canvas.width, canvas.height / 2);
+            canvasCtx.stroke();
+        }
+
+        document.getElementById('init-btn').addEventListener('click', () => {
+            if(!audioCtx) init();
+        });
+    </script>
+</body>
+</html>

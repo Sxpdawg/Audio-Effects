@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>mixindabox | Royalty Split Tool</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* --- BRANDING & CORE STYLES --- */
+        body {
+            background-color: #000000;
+            color: #FFFFFF;
+            font-family: 'Space Mono', monospace;
+            padding: 40px 20px;
+            margin: 0;
+            line-height: 1.5;
+        }
+
+        .split-container {
+            max-width: 800px;
+            margin: 0 auto;
+            border: 2px solid #FFFFFF;
+            padding: 3rem;
+            background-color: #000000;
+            border-radius: 0; /* Forced 0rem radius */
+        }
+
+        h2 {
+            text-transform: uppercase;
+            border-bottom: 2px solid #FF0000; /* Button/Accent Color */
+            padding-bottom: 15px;
+            margin-top: 0;
+            letter-spacing: 4px;
+            font-weight: 700;
+            font-size: 1.8rem;
+        }
+
+        /* --- PROJECT META --- */
+        .project-meta {
+            margin-bottom: 2.5rem;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+
+        .project-meta div { display: flex; flex-direction: column; }
+
+        label { 
+            font-size: 0.7rem; 
+            color: #888; 
+            margin-bottom: 5px; 
+            text-transform: uppercase; 
+            letter-spacing: 1px;
+        }
+
+        .project-meta input {
+            border: none;
+            border-bottom: 1px solid #FFFFFF;
+            background: transparent;
+            color: #FF0000;
+            padding: 10px 0;
+            font-family: 'Space Mono', monospace;
+            font-size: 1.2rem;
+            border-radius: 0;
+        }
+
+        /* --- COLLABORATOR ROWS --- */
+        .collaborator-row {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 1.2rem;
+            align-items: center;
+        }
+
+        input {
+            background: #111;
+            border: 1px solid #FFFFFF;
+            color: #FFFFFF;
+            font-family: 'Space Mono', monospace;
+            padding: 12px;
+            border-radius: 0; /* Forced 0rem radius */
+            font-size: 1rem;
+        }
+
+        input.name-input { flex: 3; }
+        input.percent-input { flex: 1; text-align: right; }
+
+        /* --- BUTTONS --- */
+        .btn-group {
+            display: flex;
+            gap: 15px;
+            margin: 2rem 0;
+        }
+
+        .btn {
+            background-color: #FF0000; /* Button Color */
+            color: #FFFFFF;
+            border: none;
+            padding: 15px 25px;
+            cursor: pointer;
+            font-family: 'Space Mono', monospace;
+            text-transform: uppercase;
+            font-weight: bold;
+            border-radius: 0;
+            flex: 1;
+            transition: background 0.2s;
+        }
+
+        .btn-secondary { background-color: #FFFFFF; color: #000000; }
+        .btn:hover:not(:disabled) { opacity: 0.8; }
+        
+        .btn:disabled {
+            background-color: #333;
+            color: #666;
+            cursor: not-allowed;
+        }
+
+        .btn-remove {
+            background: transparent;
+            color: #FF0000;
+            border: 1px solid #FF0000;
+            padding: 8px 12px;
+            cursor: pointer;
+            font-weight: bold;
+            border-radius: 0;
+        }
+
+        /* --- STATUS & VALIDATION --- */
+        .status-bar {
+            margin-top: 1rem;
+            padding: 1.5rem;
+            border: 1px solid #FFFFFF;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .total-display { font-size: 2rem; font-weight: bold; }
+        .warning { color: #FF0000; }
+        .valid { color: #00FF00; }
+
+        #validation-msg {
+            margin-top: 10px;
+            font-size: 0.85rem;
+            text-align: center;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        /* --- LEGAL & PRIVACY --- */
+        .disclaimer-box {
+            margin-top: 2.5rem;
+            padding: 1.5rem;
+            border: 1px solid #333;
+            font-size: 0.75rem;
+            color: #AAA;
+            text-align: justify;
+            background: #050505;
+        }
+
+        .terms-container {
+            margin: 1.5rem 0;
+            padding: 1rem;
+            background: #111;
+            display: flex;
+            align-items: flex-start;
+            gap: 15px;
+            border: 1px solid #333;
+        }
+
+        .terms-container input[type="checkbox"] {
+            appearance: none;
+            -webkit-appearance: none;
+            height: 22px;
+            width: 22px;
+            border: 2px solid #FFFFFF;
+            background: transparent;
+            cursor: pointer;
+            position: relative;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .terms-container input[type="checkbox"]:checked {
+            background-color: #FF0000;
+            border-color: #FF0000;
+        }
+
+        .terms-container input[type="checkbox"]:checked::after {
+            content: 'X';
+            color: #FFF;
+            position: absolute;
+            left: 5px;
+            top: -1px;
+            font-weight: bold;
+        }
+
+        .terms-text { font-size: 0.75rem; color: #CCC; }
+
+        /* --- SIGNATURES --- */
+        .signatures-grid {
+            margin-top: 3rem;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 50px;
+        }
+
+        .sig-line {
+            border-bottom: 1px solid #FFFFFF;
+            margin-top: 40px;
+            height: 1px;
+        }
+
+        .footer-tag {
+            margin-top: 50px;
+            font-size: 1rem;
+            text-align: center;
+            letter-spacing: 5px;
+            font-weight: bold;
+            text-transform: lowercase;
+            border-top: 1px solid #222;
+            padding-top: 20px;
+        }
+
+        /* --- PRINT STYLES --- */
+        @media print {
+            body { background: white; color: black; padding: 0; }
+            .split-container { border: none; width: 100%; max-width: 100%; padding: 0; }
+            .btn, .btn-remove, .terms-container { display: none !important; }
+            input { border: none !important; color: black !important; background: transparent !important; }
+            .project-meta input { color: black !important; border-bottom: 1px solid black !important; }
+            .total-display, h2 { color: black !important; border-color: black !important; }
+            #validation-msg { display: none; }
+            .disclaimer-box { border: 1px solid #ccc; color: #333; background: white; }
+            .sig-line { border-bottom: 1px solid black; }
+            .footer-tag { color: black; border-top: 1px solid black; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="split-container">
+    <h2>Split Sheet Agreement</h2>
+    
+    <div class="project-meta">
+        <div>
+            <label>Project / Song Title</label>
+            <input type="text" placeholder="ENTER TRACK NAME" id="pName">
+        </div>
+        <div>
+            <label>Date of Agreement</label>
+            <input type="text" id="pDate">
+        </div>
+    </div>
+
+    <div id="collaborator-list">
+        </div>
+
+    <button class="btn" style="width: 100%; margin-top: 10px;" onclick="addRow()">+ Add Collaborator</button>
+
+    <div class="status-bar">
+        <span>TOTAL OWNERSHIP:</span>
+        <span id="total-percent" class="total-display warning">0%</span>
+    </div>
+    
+    <div id="validation-msg" class="warning">
+        ALERT: TOTAL MUST EQUAL 100%
+    </div>
+
+    <div class="disclaimer-box">
+        <strong>MEMORANDUM OF UNDERSTANDING:</strong> This document reflects the mutual intent of the parties involved regarding ownership of the musical work. All parties acknowledge that these percentages represent their creative contribution and will be used as the basis for formal registration with Performance Rights Organizations (PROs). This agreement is entered into in good faith prior to final distribution.
+    </div>
+
+    <div class="terms-container">
+        <input type="checkbox" id="termsCheck" onchange="toggleExport()">
+        <div class="terms-text">
+            I confirm that the data above is correct. I understand <strong>mixindabox</strong> does not store this data and this tool does not constitute legal representation.
+        </div>
+    </div>
+
+    <div class="btn-group">
+        <button class="btn btn-secondary" id="exportBtn" onclick="window.print()" disabled>Export PDF Agreement</button>
+    </div>
+
+    <div id="signature-section" class="signatures-grid">
+        </div>
+
+    <div class="footer-tag">mixindabox</div>
+</div>
+
+<script>
+    const list = document.getElementById('collaborator-list');
+    const sigSection = document.getElementById('signature-section');
+    const totalDisplay = document.getElementById('total-percent');
+    const validationMsg = document.getElementById('validation-msg');
+    const exportBtn = document.getElementById('exportBtn');
+    const termsCheck = document.getElementById('termsCheck');
+
+    // Set Default Date
+    document.getElementById('pDate').value = new Date().toLocaleDateString();
+
+    function addRow() {
+        const id = Date.now();
+        const row = document.createElement('div');
+        row.className = 'collaborator-row';
+        row.id = 'row-' + id;
+        row.innerHTML = `
+            <input type="text" placeholder="Full Name / Role" class="name-input" oninput="updateSignatures()">
+            <input type="number" placeholder="%" class="percent-input" oninput="calculateTotal()" min="0" max="100">
+            <button class="btn-remove" onclick="removeRow('${id}')">X</button>
+        `;
+        list.appendChild(row);
+        updateSignatures();
+    }
+
+    function removeRow(id) {
+        document.getElementById('row-' + id).remove();
+        calculateTotal();
+        updateSignatures();
+    }
+
+    function updateSignatures() {
+        const names = document.querySelectorAll('.name-input');
+        sigSection.innerHTML = '';
+        names.forEach(input => {
+            const name = input.value || "Collaborator";
+            const sigBox = document.createElement('div');
+            sigBox.innerHTML = `
+                <label>Signature: ${name}</label>
+                <div class="sig-line"></div>
+            `;
+            sigSection.appendChild(sigBox);
+        });
+    }
+
+    function calculateTotal() {
+        const inputs = document.querySelectorAll('.percent-input');
+        let total = 0;
+        inputs.forEach(input => { total += Number(input.value) || 0; });
+
+        totalDisplay.innerText = total + '%';
+
+        if (total === 100) {
+            totalDisplay.classList.remove('warning');
+            totalDisplay.classList.add('valid');
+            validationMsg.innerText = "VALIDATED: SPLITS EQUAL 100%";
+            validationMsg.style.color = "#00FF00";
+        } else {
+            totalDisplay.classList.add('warning');
+            totalDisplay.classList.remove('valid');
+            validationMsg.innerText = "ALERT: TOTAL MUST EQUAL 100% (CURRENT: " + total + "%)";
+            validationMsg.style.color = "#FF0000";
+        }
+        toggleExport(); // Re-check if we can export
+    }
+
+    function toggleExport() {
+        const total = parseInt(totalDisplay.innerText);
+        // Export only enabled if terms are checked AND total is exactly 100
+        if (termsCheck.checked && total === 100) {
+            exportBtn.disabled = false;
+        } else {
+            exportBtn.disabled = true;
+        }
+    }
+
+    // Initialize with 2 collaborators
+    addRow();
+    addRow();
+</script>
+
+</body>
+</html>

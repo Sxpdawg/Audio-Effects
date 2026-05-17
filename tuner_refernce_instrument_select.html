@@ -1,0 +1,237 @@
+<div id="mdb-tuner-presets-wrap">
+    <div class="mdb-inner">
+        <div class="mdb-header">
+            <h2 class="mdb-title">
+                INSTRUMENT TUNER 
+                <span id="tunerStatus">OFFLINE</span>
+            </h2>
+        </div>
+
+        <button id="mdbInitTuner" onclick="initMDBTuner()">INITIALIZE TUNER ENGINE</button>
+        
+        <div id="mdbTunerUI" style="display:none;">
+            <div class="mdb-section-label">VISUAL ANALYSIS</div>
+            <div class="mdb-note-display">
+                <span id="mdbNote">--</span>
+            </div>
+
+            <div class="mdb-meter-wrap">
+                <div class="mdb-meter-bg"><div class="mdb-center-line"></div></div>
+                <div id="mdbNeedle" class="mdb-needle"></div>
+                <div class="mdb-meter-labels">
+                    <span>FLAT</span>
+                    <span>SHARP</span>
+                </div>
+            </div>
+
+            <div class="mdb-readout">
+                <div>FREQ: <span id="mdbFreq">0.00</span> Hz</div>
+                <div>DETUNE: <span id="mdbCents">0</span> cents</div>
+            </div>
+
+            <hr class="mdb-divider">
+
+            <div class="mdb-section-label">INSTRUMENT PRESETS & REFERENCE TONES</div>
+            
+            <div class="mdb-preset-controls">
+                <select id="mdbInstrument" class="mdb-select" onchange="updateInstrumentPresets()">
+                    <option value="chromatic">CHROMATIC (ALL NOTES)</option>
+                    <option value="guitar">GUITAR (6-STRING)</option>
+                    <option value="bass">BASS (4-STRING)</option>
+                    <option value="ukulele">UKULELE (GCEA)</option>
+                    <option value="violin">VIOLIN</option>
+                </select>
+            </div>
+
+            <div class="mdb-tone-controls">
+                <select id="mdbToneNote" class="mdb-select" onchange="window.updateReferenceTone()">
+                    </select>
+                <button id="mdbToneBtn" class="mdb-action-btn" onclick="toggleReferenceTone()">PLAY TONE</button>
+            </div>
+        </div>
+
+        <div class="mdb-footer">mixindabox</div>
+    </div>
+
+    <style>
+        /* BRANDED ISOLATION */
+        #mdb-tuner-presets-wrap, #mdb-tuner-presets-wrap * {
+            box-sizing: border-box; margin: 0; padding: 0; border-radius: 0 !important;
+        }
+
+        #mdb-tuner-presets-wrap {
+            width: 100%; max-width: 550px; margin: 20px auto; background: #000000;
+            color: #FFFFFF; font-family: 'Space Mono', monospace; border: 2px solid #FFFFFF;
+            display: block; clear: both;
+        }
+
+        .mdb-inner { padding: 2rem; text-align: center; }
+
+        .mdb-title {
+            text-transform: uppercase; border-bottom: 2px solid #FF0000;
+            padding-bottom: 10px; margin-bottom: 20px; display: flex;
+            justify-content: space-between; letter-spacing: 2px; font-size: 1rem;
+        }
+
+        #mdbInitTuner {
+            width: 100%; padding: 25px; background: #FF0000; color: #FFFFFF;
+            border: none; font-family: 'Space Mono'; font-weight: bold;
+            cursor: pointer; text-transform: uppercase; letter-spacing: 2px;
+        }
+
+        .mdb-section-label { font-size: 0.6rem; color: #666; letter-spacing: 3px; margin-bottom: 10px; text-align: left; text-transform: uppercase; }
+
+        .mdb-note-display { font-size: 5rem; font-weight: bold; height: 100px; display: flex; align-items: center; justify-content: center; }
+
+        /* METER */
+        .mdb-meter-wrap { position: relative; width: 100%; height: 50px; margin: 10px 0; overflow: hidden; }
+        .mdb-meter-bg { width: 100%; height: 2px; background: #333; position: absolute; top: 50%; transform: translateY(-50%); }
+        .mdb-center-line { position: absolute; left: 50%; top: -10px; height: 20px; width: 4px; background: #FFF; transform: translateX(-50%); }
+        .mdb-needle {
+            position: absolute; left: 50%; top: 50%; height: 30px; width: 3px; background: #FF0000;
+            transform: translate(-50%, -50%); transition: left 0.1s ease-out; box-shadow: 0 0 8px #FF0000;
+        }
+        .mdb-meter-labels { display: flex; justify-content: space-between; font-size: 0.6rem; color: #444; margin-top: 35px; }
+
+        .mdb-readout { display: flex; justify-content: space-around; background: #111; padding: 10px; border: 1px solid #222; font-size: 0.75rem; margin-top: 10px; }
+        .mdb-readout span { color: #FF0000; font-weight: bold; }
+
+        .mdb-divider { border: 0; border-top: 1px solid #222; margin: 25px 0; }
+
+        /* CONTROLS */
+        .mdb-preset-controls { margin-bottom: 10px; }
+        .mdb-tone-controls { display: flex; gap: 10px; }
+        .mdb-select {
+            flex: 1; background: #000; color: #FFF; border: 1px solid #FFF;
+            padding: 12px; font-family: 'Space Mono'; font-size: 0.8rem; outline: none;
+        }
+        .mdb-action-btn {
+            flex: 1; background: #FFF; color: #000; border: none;
+            font-family: 'Space Mono'; font-weight: bold; cursor: pointer; text-transform: uppercase;
+        }
+        .mdb-action-btn.active { background: #FF0000; color: #FFF; }
+
+        .mdb-footer {
+            margin-top: 30px; padding-top: 15px; border-top: 1px solid #222;
+            text-align: center; font-weight: bold; letter-spacing: 4px;
+            text-transform: lowercase; font-size: 0.9rem;
+        }
+    </style>
+
+    <script>
+        (function() {
+            let audioCtx, analyser, microphone, oscillator, toneGain;
+            let isTonePlaying = false, buffer;
+            const noteStrings = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+            const instrumentData = {
+                chromatic: [
+                    {n: "A4 (440Hz)", f: 440.00}, {n: "C4 (Mid C)", f: 261.63}, {n: "E4", f: 329.63}, {n: "G4", f: 392.00}
+                ],
+                guitar: [
+                    {n: "1-E (High)", f: 329.63}, {n: "2-B", f: 246.94}, {n: "3-G", f: 196.00},
+                    {n: "4-D", f: 146.83}, {n: "5-A", f: 110.00}, {n: "6-E (Low)", f: 82.41}
+                ],
+                bass: [
+                    {n: "1-G", f: 98.00}, {n: "2-D", f: 73.42}, {n: "3-A", f: 55.00}, {n: "4-E", f: 41.20}
+                ],
+                ukulele: [
+                    {n: "1-A", f: 440.00}, {n: "2-E", f: 329.63}, {n: "3-C", f: 261.63}, {n: "4-G", f: 392.00}
+                ],
+                violin: [
+                    {n: "1-E", f: 659.25}, {n: "2-A", f: 440.00}, {n: "3-D", f: 293.66}, {n: "4-G", f: 196.00}
+                ]
+            };
+
+            window.initMDBTuner = async function() {
+                try {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    document.getElementById('mdbInitTuner').style.display = 'none';
+                    document.getElementById('mdbTunerUI').style.display = 'block';
+                    analyser = audioCtx.createAnalyser();
+                    analyser.fftSize = 2048;
+                    buffer = new Float32Array(analyser.fftSize);
+                    microphone = audioCtx.createMediaStreamSource(stream);
+                    microphone.connect(analyser);
+                    toneGain = audioCtx.createGain();
+                    toneGain.connect(audioCtx.destination);
+                    toneGain.gain.value = 0.1;
+                    updateInstrumentPresets();
+                    runTuner();
+                } catch (e) { alert("Mic required."); }
+            };
+
+            window.updateInstrumentPresets = function() {
+                const inst = document.getElementById('mdbInstrument').value;
+                const noteSelect = document.getElementById('mdbToneNote');
+                noteSelect.innerHTML = '';
+                instrumentData[inst].forEach(item => {
+                    const opt = document.createElement('option');
+                    opt.value = item.f; opt.innerText = item.n;
+                    noteSelect.appendChild(opt);
+                });
+                if (isTonePlaying) window.updateReferenceTone();
+            };
+
+            window.toggleReferenceTone = function() {
+                if (isTonePlaying) {
+                    oscillator.stop(); isTonePlaying = false;
+                    document.getElementById('mdbToneBtn').innerText = "PLAY TONE";
+                    document.getElementById('mdbToneBtn').classList.remove('active');
+                } else {
+                    oscillator = audioCtx.createOscillator();
+                    oscillator.type = 'sine';
+                    oscillator.frequency.setValueAtTime(parseFloat(document.getElementById('mdbToneNote').value), audioCtx.currentTime);
+                    oscillator.connect(toneGain); oscillator.start();
+                    isTonePlaying = true;
+                    document.getElementById('mdbToneBtn').innerText = "STOP TONE";
+                    document.getElementById('mdbToneBtn').classList.add('active');
+                }
+            };
+
+            window.updateReferenceTone = function() {
+                if (isTonePlaying && oscillator) {
+                    oscillator.frequency.setTargetAtTime(parseFloat(document.getElementById('mdbToneNote').value), audioCtx.currentTime, 0.1);
+                }
+            };
+
+            function runTuner() {
+                if (!isTonePlaying) {
+                    analyser.getFloatTimeDomainData(buffer);
+                    const pitch = autoCorrelate(buffer, audioCtx.sampleRate);
+                    if (pitch !== -1) {
+                        const note = 12 * (Math.log(pitch / 440) / Math.log(2)) + 69;
+                        const rounded = Math.round(note);
+                        const detune = 1200 * Math.log2(pitch / (440 * Math.pow(2, (rounded - 69) / 12)));
+                        document.getElementById('mdbNote').innerText = noteStrings[rounded % 12];
+                        document.getElementById('mdbFreq').innerText = pitch.toFixed(2);
+                        document.getElementById('mdbCents').innerText = (detune > 0 ? "+" : "") + Math.round(detune);
+                        let pos = 50 + (detune);
+                        document.getElementById('mdbNeedle').style.left = Math.max(0, Math.min(100, pos)) + "%";
+                        document.getElementById('mdbNote').style.color = Math.abs(detune) < 5 ? "#00FF00" : "#FFFFFF";
+                    }
+                }
+                requestAnimationFrame(runTuner);
+            }
+
+            function autoCorrelate(buf, sampleRate) {
+                let rms = 0;
+                for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+                if (Math.sqrt(rms / buf.length) < 0.01) return -1;
+                let r1 = 0, r2 = buf.length - 1, thres = 0.2;
+                for (let i = 0; i < buf.length / 2; i++) if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+                for (let i = 1; i < buf.length / 2; i++) if (Math.abs(buf[buf.length - i]) < thres) { r2 = buf.length - i; break; }
+                buf = buf.slice(r1, r2);
+                let c = new Float32Array(buf.length);
+                for (let i = 0; i < buf.length; i++) {
+                    for (let j = 0; j < buf.length - i; j++) c[i] = c[i] + buf[j] * buf[j + i];
+                }
+                let d = 0; while (c[d] > c[d + 1]) d++;
+                let maxval = -1, maxpos = -1;
+                for (let i = d; i < buf.length; i++) if (c[i] > maxval) { maxval = c[i]; maxpos = i; }
+                return sampleRate / maxpos;
+            }
+        })();
+    </script>
+</div>

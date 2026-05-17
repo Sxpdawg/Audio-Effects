@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>mixindabox | Beat Loop Studio</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* --- BRANDING CORE --- */
+        body {
+            background-color: #000000;
+            color: #FFFFFF;
+            font-family: 'Space Mono', monospace;
+            padding: 40px 20px;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+        }
+
+        .tool-container {
+            max-width: 650px;
+            width: 100%;
+            border: 2px solid #FFFFFF;
+            padding: 2rem;
+            background-color: #000000;
+            border-radius: 0;
+        }
+
+        h2 {
+            text-transform: uppercase;
+            border-bottom: 2px solid #FF0000;
+            padding-bottom: 10px;
+            margin-top: 0;
+            letter-spacing: 3px;
+            font-size: 1.2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #statusIndicator {
+            font-size: 0.8rem;
+            color: #888;
+        }
+
+        .status-rec { color: #FF0000 !important; animation: blink 1s infinite; }
+        .status-play { color: #00FF00 !important; }
+
+        @keyframes blink { 50% { opacity: 0.5; } }
+
+        /* --- TRANSPORT CONTROLS --- */
+        .transport-bar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            background: #111;
+            padding: 15px;
+            border: 1px solid #333;
+        }
+
+        .trans-btn {
+            flex: 1;
+            padding: 10px;
+            font-family: 'Space Mono', monospace;
+            text-transform: uppercase;
+            font-weight: bold;
+            cursor: pointer;
+            border: 2px solid #FFFFFF;
+            background: #000;
+            color: #FFF;
+            border-radius: 0;
+            transition: all 0.1s;
+        }
+
+        #btnRec.active { background: #FF0000; border-color: #FF0000; }
+        #btnPlay.active { background: #00FF00; color: #000; border-color: #00FF00; }
+        .trans-btn:active { transform: scale(0.98); }
+
+        /* --- DRUM GRID --- */
+        .pad-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .pad {
+            aspect-ratio: 1/1;
+            background-color: #0A0A0A;
+            border: 2px solid #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            user-select: none;
+            position: relative;
+        }
+
+        /* Pad Trigger State */
+        .pad.triggered {
+            background-color: #FF0000 !important;
+            border-color: #FF0000 !important;
+            color: #FFF !important;
+        }
+        
+        /* Pad Playback State (different color for visual clarity) */
+        .pad.playing-back {
+            background-color: #FFFFFF !important;
+            border-color: #FFFFFF !important;
+            color: #000 !important;
+        }
+
+        .pad-key { font-weight: bold; font-size: 1.4rem; }
+        .pad-label { font-size: 0.6rem; text-transform: uppercase; margin-top: 5px; color: #666; }
+        .pad.triggered .pad-label, .pad.playing-back .pad-label { color: inherit; }
+
+        .instruction {
+             font-size: 0.7rem; color: #666; text-align: center; margin-bottom: 20px; display: block;
+        }
+
+        .footer-tag {
+            margin-top: 30px;
+            font-size: 1rem;
+            text-align: center;
+            letter-spacing: 5px;
+            border-top: 1px solid #222;
+            padding-top: 20px;
+            font-weight: bold;
+            text-transform: lowercase;
+        }
+
+        @media (max-width: 500px) {
+            .pad-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+            .tool-container { padding: 1rem; }
+            .pad-key { font-size: 1rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="tool-container">
+    <h2>
+        Beat Loop Studio
+        <span id="statusIndicator">READY</span>
+    </h2>
+    
+    <div class="transport-bar">
+        <button id="btnRec" class="trans-btn" onclick="toggleRecord()">● REC</button>
+        <button id="btnPlay" class="trans-btn" onclick="togglePlay()">▶ PLAY LOOP</button>
+        <button id="btnStop" class="trans-btn" onclick="stopAll()">■ STOP</button>
+    </div>
+
+    <span class="instruction">Keys: 1-4 / Q-R / A-F. Audio Engine starts on first click.</span>
+
+    <div class="pad-grid" id="drumGrid">
+        </div>
+
+    <div class="footer-tag">mixindabox</div>
+</div>
+
+<script>
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const drumGrid = document.getElementById('drumGrid');
+    const statusIndicator = document.getElementById('statusIndicator');
+    const btnRec = document.getElementById('btnRec');
+    const btnPlay = document.getElementById('btnPlay');
+
+    const keyMap = ['1','2','3','4','Q','W','E','R','A','S','D','F'];
+    const defaultLabels = ['Kick', 'Snare', 'Clap', 'Hat Closed', 'Hat Open', 'Tom Low', 'Tom Hi', 'Perc', 'Rimshot', 'Cymbal', 'Snap', 'Sub Bass'];
+    const padsMap = {}; // Store pad elements for quick access
+
+    // --- RECORDER STATE ---
+    let isRecording = false;
+    let isPlaying = false;
+    let recordStartTime = 0;
+    let loopLength = 0;
+    let recordedSequence = [];
+    let playbackTimeouts = [];
+
+    // --- SYNTH ENGINE (Modified to accept time offset for playback) ---
+    function playSound(type, timeOffset = 0) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        
+        const now = audioCtx.currentTime + timeOffset;
+        const gain = audioCtx.createGain();
+        gain.connect(audioCtx.destination);
+
+        if (type === 'Kick') {
+            const osc = audioCtx.createOscillator(); osc.connect(gain);
+            osc.frequency.setValueAtTime(150, now);
+            osc.frequency.exponentialRampToValueAtTime(0.01, now + 0.5);
+            gain.gain.setValueAtTime(1, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+            osc.start(now); osc.stop(now + 0.5);
+        } 
+        else if (type.includes('Snare') || type.includes('Clap') || type.includes('Snap')) {
+            const noise = createNoiseBuffer();
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'highpass';
+            filter.frequency.value = type.includes('Snap') ? 2000 : 1000;
+            noise.connect(filter).connect(gain);
+            gain.gain.setValueAtTime(0.7, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+            noise.start(now); noise.stop(now + 0.2);
+        }
+        else if (type.includes('Hat') || type.includes('Cymbal') || type.includes('Perc')) {
+            const noise = createNoiseBuffer();
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'highpass';
+            filter.frequency.value = type.includes('Open') || type.includes('Cymbal') ? 5000 : 8000;
+            noise.connect(filter).connect(gain);
+            gain.gain.setValueAtTime(0.4, now);
+            const decay = type.includes('Open') || type.includes('Cymbal') ? 0.3 : 0.05;
+            gain.gain.exponentialRampToValueAtTime(0.01, now + decay);
+            noise.start(now); noise.stop(now + decay);
+        }
+        else if (type.includes('Tom') || type.includes('Sub')) {
+             const osc = audioCtx.createOscillator(); osc.connect(gain);
+             osc.type = 'sine';
+             const freq = type.includes('Sub') ? 55 : (type.includes('Low') ? 110 : 165);
+             osc.frequency.setValueAtTime(freq, now);
+             osc.frequency.exponentialRampToValueAtTime(freq/2, now + 0.3);
+             gain.gain.setValueAtTime(0.6, now);
+             gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+             osc.start(now); osc.stop(now + 0.3);
+        }
+        else {
+            // Rim / generic
+            const osc = audioCtx.createOscillator(); osc.connect(gain);
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(400, now);
+            gain.gain.setValueAtTime(0.3, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+            osc.start(now); osc.stop(now + 0.05);
+        }
+    }
+
+    function createNoiseBuffer() {
+        const bufferSize = audioCtx.sampleRate * 1; // 1 second buffer
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+        return noise;
+    }
+
+    // --- TRIGGER LOGIC ---
+    function triggerPad(key, type, fromPlayback = false) {
+        const pad = padsMap[key];
+        
+        // Visual Feedback (Red for user input, White for playback)
+        const triggerClass = fromPlayback ? 'playing-back' : 'triggered';
+        if (pad) {
+             pad.classList.add(triggerClass);
+             setTimeout(() => pad.classList.remove(triggerClass), 100);
+        }
+
+        // Audio & Recording Logic
+        if (!fromPlayback) {
+            playSound(type);
+            if (isRecording) {
+                const timing = audioCtx.currentTime - recordStartTime;
+                recordedSequence.push({ key: key, type: type, time: timing });
+            }
+        }
+    }
+
+    // --- TRANSPORT FUNCTIONS ---
+    function toggleRecord() {
+        stopAll();
+        isRecording = true;
+        recordedSequence = []; // Clear previous
+        recordStartTime = audioCtx.currentTime;
+        statusIndicator.innerText = "RECORDING...";
+        statusIndicator.className = "status-rec";
+        btnRec.classList.add('active');
+    }
+
+    function togglePlay() {
+        if (isPlaying) {
+            stopAll();
+            return;
+        }
+        if (recordedSequence.length === 0) {
+            statusIndicator.innerText = "NO DATA TO PLAY";
+            setTimeout(() => statusIndicator.innerText = "READY", 1000);
+            return;
+        }
+        isRecording = false;
+        isPlaying = true;
+        btnRec.classList.remove('active');
+        btnPlay.classList.add('active');
+        statusIndicator.innerText = "PLAYING LOOP";
+        statusIndicator.className = "status-play";
+        
+        // Determine loop length by the last note recorded
+        loopLength = recordedSequence[recordedSequence.length - 1].time + 0.5; // Add tail
+        runLoopSequence();
+    }
+
+    function runLoopSequence() {
+        if (!isPlaying) return;
+
+        // Schedule sounds within the loop
+        recordedSequence.forEach(note => {
+            // Audio Playback (accurate timing)
+            playSound(note.type, note.time);
+            
+            // Visual Feedback (approximate timing via setTimeout)
+            const visualTimeout = setTimeout(() => {
+                if(isPlaying) triggerPad(note.key, note.type, true);
+            }, note.time * 1000);
+            playbackTimeouts.push(visualTimeout);
+        });
+
+        // Schedule next loop iteration
+        const loopTimeout = setTimeout(runLoopSequence, loopLength * 1000);
+        playbackTimeouts.push(loopTimeout);
+    }
+
+    function stopAll() {
+        isRecording = false;
+        isPlaying = false;
+        btnRec.classList.remove('active');
+        btnPlay.classList.remove('active');
+        statusIndicator.innerText = recordedSequence.length > 0 ? "LOOP READY" : "READY";
+        statusIndicator.className = "";
+        
+        // Clear pending playbacks
+        playbackTimeouts.forEach(id => clearTimeout(id));
+        playbackTimeouts = [];
+    }
+
+    // --- SETUP GRID ---
+    keyMap.forEach((key, i) => {
+        const pad = document.createElement('div');
+        pad.className = 'pad';
+        pad.id = `pad-${key}`;
+        pad.innerHTML = `<span class="pad-key">${key}</span><span class="pad-label">${defaultLabels[i]}</span>`;
+        pad.addEventListener('mousedown', () => triggerPad(key, defaultLabels[i]));
+        drumGrid.appendChild(pad);
+        padsMap[key] = pad; // Store reference
+    });
+
+    // --- KEY LISTENERS ---
+    window.addEventListener('keydown', (e) => {
+        const key = e.key.toUpperCase();
+        if (keyMap.includes(key) && !e.repeat) {
+            const index = keyMap.indexOf(key);
+            triggerPad(key, defaultLabels[index]);
+        }
+        if (e.code === 'Space') {
+             e.preventDefault();
+             togglePlay();
+        }
+    });
+    
+    // Start audio engine on first interaction
+    window.addEventListener('click', () => {
+         if (audioCtx.state === 'suspended') audioCtx.resume();
+    }, { once: true });
+
+</script>
+
+</body>
+</html>

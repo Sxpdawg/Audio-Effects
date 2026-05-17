@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parametric EQ | mixindabox</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --brand-red: #FF0000;
+            --brand-black: #000000;
+            --brand-white: #FFFFFF;
+        }
+        body {
+            font-family: 'Space Mono', monospace;
+            background-color: var(--brand-black);
+            color: var(--brand-white);
+            overscroll-behavior: none;
+        }
+        .knob-label {
+            font-size: 0.65rem;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+        .knob-value {
+            font-size: 0.75rem;
+            font-weight: bold;
+            color: var(--brand-red);
+        }
+        /* Hide default range input appearance */
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            background: transparent;
+            cursor: pointer;
+        }
+        /* Track */
+        input[type=range]::-webkit-slider-runnable-track {
+            background: #333;
+            height: 2px;
+        }
+        input[type=range]::-moz-range-track {
+            background: #333;
+            height: 2px;
+        }
+        /* Thumb */
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            margin-top: -6px; /* Center thumb on track */
+            background-color: var(--brand-red);
+            height: 14px;
+            width: 14px;
+            border-radius: 50%;
+        }
+        input[type=range]::-moz-range-thumb {
+            border: none;
+            border-radius: 50%;
+            background-color: var(--brand-red);
+            height: 14px;
+            width: 14px;
+        }
+        .active-light {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #333;
+            transition: background-color 0.2s;
+            cursor: pointer;
+        }
+        .active-light.on {
+            background-color: var(--brand-red);
+            box-shadow: 0 0 10px var(--brand-red);
+        }
+        button.active-bypass {
+            background: #444;
+            border-color: #444;
+        }
+    </style>
+</head>
+<body class="selection:bg-red-600 selection:text-white">
+
+    <main class="container mx-auto px-4 py-8 max-w-4xl">
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <h3 class="text-1xl font-bold case tracking-wider">Parametric <span class="text-red-500">EQ</span></h1>
+            <p class="text-xs text-zinc-400">Signal Processor</p>
+        </header>
+
+        <!-- Visualizer -->
+        <div class="bg-black border-2 border-zinc-700 p-2 mb-8">
+            <canvas id="visualizerCanvas" class="w-full h-48"></canvas>
+        </div>
+
+        <!-- EQ Controls -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 text-center">
+            <!-- Band 1: Low Shelf -->
+            <div class="border border-zinc-700 p-4 space-y-4">
+                <div id="low-bypass" class="flex items-center justify-center space-x-2 cursor-pointer">
+                    <div id="low-light" class="active-light on"></div>
+                    <h class="font-bold uppercase">Low Shelf</h3>
+                </div>
+                <!-- Frequency -->
+                <div>
+                    <label for="low-freq" class="knob-label">Frequency</label>
+                    <input type="range" id="low-freq" min="30" max="400" value="100" step="1">
+                    <div id="low-freq-val" class="knob-value">100 Hz</div>
+                </div>
+                <!-- Gain -->
+                <div>
+                    <label for="low-gain" class="knob-label">Gain</label>
+                    <input type="range" id="low-gain" min="-24" max="24" value="0" step="0.1">
+                    <div id="low-gain-val" class="knob-value">0.0 dB</div>
+                </div>
+            </div>
+
+            <!-- Band 2: Mid Peaking -->
+            <div class="border border-zinc-700 p-4 space-y-4">
+                 <div id="mid-bypass" class="flex items-center justify-center space-x-2 cursor-pointer">
+                    <div id="mid-light" class="active-light on"></div>
+                    <h class="font-bold uppercase">Mid Peak</h3>
+                </div>
+                <!-- Frequency -->
+                <div>
+                    <label for="mid-freq" class="knob-label">Frequency</label>
+                    <input type="range" id="mid-freq" min="200" max="5000" value="1000" step="10">
+                    <div id="mid-freq-val" class="knob-value">1.0 kHz</div>
+                </div>
+                <!-- Gain -->
+                <div>
+                    <label for="mid-gain" class="knob-label">Gain</label>
+                    <input type="range" id="mid-gain" min="-24" max="24" value="0" step="0.1">
+                    <div id="mid-gain-val" class="knob-value">0.0 dB</div>
+                </div>
+                <!-- Q -->
+                <div>
+                    <label for="mid-q" class="knob-label">Q (Width)</label>
+                    <input type="range" id="mid-q" min="0.1" max="18" value="1" step="0.1">
+                    <div id="mid-q-val" class="knob-value">1.0</div>
+                </div>
+            </div>
+
+            <!-- Band 3: High Shelf -->
+            <div class="border border-zinc-700 p-4 space-y-4">
+                 <div id="high-bypass" class="flex items-center justify-center space-x-2 cursor-pointer">
+                    <div id="high-light" class="active-light on"></div>
+                    <h class="font-bold uppercase">High Shelf</h3>
+                </div>
+                <!-- Frequency -->
+                <div>
+                    <label for="high-freq" class="knob-label">Frequency</label>
+                    <input type="range" id="high-freq" min="1000" max="18000" value="8000" step="100">
+                    <div id="high-freq-val" class="knob-value">8.0 kHz</div>
+                </div>
+                <!-- Gain -->
+                <div>
+                    <label for="high-gain" class="knob-label">Gain</label>
+                    <input type="range" id="high-gain" min="-24" max="24" value="0" step="0.1">
+                    <div id="high-gain-val" class="knob-value">0.0 dB</div>
+                </div>
+            </div>
+            
+            <!-- Master / IO -->
+            <div class="border border-zinc-700 p-4 space-y-2 flex flex-col justify-between">
+                <h3 class="font-bold uppercase">Master</h3>
+                <div class="space-y-2">
+                    <button id="master-bypass" class="w-full text-sm py-2">Bypass</button>
+                    <button id="play" class="w-full text-sm py-2" disabled>Play</button>
+                    <input type="file" id="fileInput" class="hidden" accept="audio/*">
+                    <button onclick="document.getElementById('fileInput').click()" class="w-full text-sm py-2">Load Audio</button>
+                    <button id="export" class="w-full text-sm py-2" disabled>Export as WAV</button>
+                </div>
+                <div id="fileName" class="text-xs text-red-500 h-4 truncate">No file loaded</div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let audioBuffer;
+        let source;
+        let isPlaying = false;
+        
+        let bandBypassState = { low: false, mid: false, high: false };
+        let masterBypassState = false;
+
+        // --- NODES ---
+        const analyser = audioCtx.createAnalyser();
+        const lowFilter = audioCtx.createBiquadFilter();
+        const midFilter = audioCtx.createBiquadFilter();
+        const highFilter = audioCtx.createBiquadFilter();
+        
+        // --- FILTERS SETUP ---
+        lowFilter.type = 'lowshelf';
+        midFilter.type = 'peaking';
+        highFilter.type = 'highshelf';
+
+        // --- UI ELEMENTS ---
+        const controls = {
+            low: { freq: document.getElementById('low-freq'), gain: document.getElementById('low-gain'), valF: document.getElementById('low-freq-val'), valG: document.getElementById('low-gain-val'), light: document.getElementById('low-light'), bypass: document.getElementById('low-bypass') },
+            mid: { freq: document.getElementById('mid-freq'), gain: document.getElementById('mid-gain'), q: document.getElementById('mid-q'), valF: document.getElementById('mid-freq-val'), valG: document.getElementById('mid-gain-val'), valQ: document.getElementById('mid-q-val'), light: document.getElementById('mid-light'), bypass: document.getElementById('mid-bypass') },
+            high: { freq: document.getElementById('high-freq'), gain: document.getElementById('high-gain'), valF: document.getElementById('high-freq-val'), valG: document.getElementById('high-gain-val'), light: document.getElementById('high-light'), bypass: document.getElementById('high-bypass') },
+            play: document.getElementById('play'),
+            masterBypass: document.getElementById('master-bypass'),
+            exportBtn: document.getElementById('export'),
+            fileInput: document.getElementById('fileInput'),
+            fileName: document.getElementById('fileName')
+        };
+        
+        // --- VISUALIZER SETUP ---
+        const canvas = document.getElementById('visualizerCanvas');
+        const canvasCtx = canvas.getContext('2d');
+        let drawVisual;
+
+        // --- EVENT LISTENERS ---
+        controls.fileInput.addEventListener('change', loadFile);
+        controls.play.addEventListener('click', togglePlayback);
+        controls.masterBypass.addEventListener('click', toggleMasterBypass);
+        controls.exportBtn.addEventListener('click', exportWav);
+
+        // Per-band bypass listeners
+        controls.low.bypass.addEventListener('click', () => toggleBandBypass('low'));
+        controls.mid.bypass.addEventListener('click', () => toggleBandBypass('mid'));
+        controls.high.bypass.addEventListener('click', () => toggleBandBypass('high'));
+
+        // EQ Listeners
+        ['low', 'mid', 'high'].forEach(band => {
+            const bandControls = controls[band];
+            bandControls.freq.addEventListener('input', (e) => updateFilter(band, 'freq', e.target.value));
+            bandControls.gain.addEventListener('input', (e) => updateFilter(band, 'gain', e.target.value));
+            if(bandControls.q) bandControls.q.addEventListener('input', (e) => updateFilter(band, 'q', e.target.value));
+        });
+        
+        function updateFilter(band, param, value) {
+            let filter, valDisplay;
+            const now = audioCtx.currentTime;
+
+            switch(band) {
+                case 'low': filter = lowFilter; valDisplay = controls.low; break;
+                case 'mid': filter = midFilter; valDisplay = controls.mid; break;
+                case 'high': filter = highFilter; valDisplay = controls.high; break;
+            }
+
+            if(param === 'freq') {
+                filter.frequency.setTargetAtTime(value, now, 0.01);
+                valDisplay.valF.textContent = value >= 1000 ? `${(value/1000).toFixed(1)} kHz` : `${value} Hz`;
+            } else if (param === 'gain') {
+                // Only update if the band is not individually bypassed
+                if (!bandBypassState[band]) {
+                    filter.gain.setTargetAtTime(value, now, 0.01);
+                }
+                valDisplay.valG.textContent = `${parseFloat(value).toFixed(1)} dB`;
+            } else if (param === 'q') {
+                filter.Q.setTargetAtTime(value, now, 0.01);
+                valDisplay.valQ.textContent = parseFloat(value).toFixed(1);
+            }
+        }
+        
+        // Set initial values from sliders
+        ['low', 'mid', 'high'].forEach(band => {
+            updateFilter(band, 'freq', controls[band].freq.value);
+            updateFilter(band, 'gain', controls[band].gain.value);
+            if(controls[band].q) updateFilter(band, 'q', controls[band].q.value);
+        });
+
+        // --- AUDIO LOGIC ---
+        async function loadFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            controls.fileName.textContent = 'Loading...';
+            const arrayBuffer = await file.arrayBuffer();
+            audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+            
+            controls.fileName.textContent = file.name;
+            controls.play.disabled = false;
+            controls.exportBtn.disabled = false;
+        }
+
+        function setupAudioChain() {
+            source = audioCtx.createBufferSource();
+            source.buffer = audioBuffer;
+            
+            source.connect(lowFilter);
+            lowFilter.connect(midFilter);
+            midFilter.connect(highFilter);
+            highFilter.connect(analyser); 
+            analyser.connect(audioCtx.destination);
+        }
+
+        function togglePlayback() {
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            if (isPlaying) {
+                source.stop();
+                isPlaying = false;
+                controls.play.textContent = 'Play';
+                cancelAnimationFrame(drawVisual);
+            } else {
+                setupAudioChain();
+                source.start(0);
+                isPlaying = true;
+                controls.play.textContent = 'Stop';
+                visualize();
+            }
+        }
+        
+        function toggleMasterBypass() {
+            masterBypassState = !masterBypassState;
+            controls.masterBypass.classList.toggle('active-bypass', masterBypassState);
+            controls.masterBypass.textContent = masterBypassState ? 'Bypassed' : 'Bypass';
+            
+            ['low', 'mid', 'high'].forEach(band => {
+                const isBypassed = masterBypassState || bandBypassState[band];
+                const filter = (band === 'low') ? lowFilter : (band === 'mid') ? midFilter : highFilter;
+                
+                if (isBypassed) {
+                    filter.gain.setTargetAtTime(0, audioCtx.currentTime, 0.01);
+                } else {
+                    const gainValue = controls[band].gain.value;
+                    filter.gain.setTargetAtTime(gainValue, audioCtx.currentTime, 0.01);
+                }
+                 controls[band].light.classList.toggle('on', !isBypassed);
+            });
+        }
+
+        function toggleBandBypass(band) {
+            bandBypassState[band] = !bandBypassState[band];
+            const isBypassed = bandBypassState[band] || masterBypassState;
+            const filter = (band === 'low') ? lowFilter : (band === 'mid') ? midFilter : highFilter;
+            
+            if(isBypassed) {
+                filter.gain.setTargetAtTime(0, audioCtx.currentTime, 0.01);
+            } else {
+                const gainValue = controls[band].gain.value;
+                filter.gain.setTargetAtTime(gainValue, audioCtx.currentTime, 0.01);
+            }
+            controls[band].light.classList.toggle('on', !isBypassed);
+        }
+
+        // --- VISUALIZATION LOGIC ---
+        function visualize() {
+            canvas.width = canvas.clientWidth;
+            canvas.height = canvas.clientHeight;
+            analyser.fftSize = 2048;
+            const bufferLength = analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+            
+            const draw = () => {
+                drawVisual = requestAnimationFrame(draw);
+                analyser.getByteFrequencyData(dataArray);
+
+                canvasCtx.fillStyle = 'rgb(0, 0, 0)';
+                canvasCtx.fillRect(0, 0, canvas.width, canvas.height);
+
+                // --- Draw Spectrum ---
+                const barWidth = (canvas.width / bufferLength) * 2.5;
+                let x = 0;
+                for(let i = 0; i < bufferLength; i++) {
+                    const barHeight = dataArray[i] / 2;
+                    canvasCtx.fillStyle = `rgb(255, 0, 0)`;
+                    canvasCtx.fillRect(x, canvas.height - barHeight, barWidth, barHeight);
+                    x += barWidth + 1;
+                }
+                
+                // --- Draw EQ Curve ---
+                const freqDomain = new Float32Array(bufferLength);
+                for (let i = 0; i < bufferLength; i++) {
+                    freqDomain[i] = (i / bufferLength) * (audioCtx.sampleRate / 2);
+                }
+                const magResponse = new Float32Array(bufferLength);
+                const phaseResponse = new Float32Array(bufferLength);
+
+                const fullMagResponse = new Float32Array(bufferLength).fill(1);
+                [lowFilter, midFilter, highFilter].forEach(filter => {
+                    const tempMag = new Float32Array(bufferLength);
+                    filter.getFrequencyResponse(freqDomain, tempMag, phaseResponse);
+                    for (let i = 0; i < bufferLength; i++) fullMagResponse[i] *= tempMag[i];
+                });
+
+                canvasCtx.strokeStyle = 'white';
+                canvasCtx.lineWidth = 2;
+                canvasCtx.beginPath();
+                for (let i = 0; i < bufferLength; i++) {
+                    const dbResponse = 20 * Math.log10(fullMagResponse[i]);
+                    const x = (Math.log(freqDomain[i] / 20) / Math.log((audioCtx.sampleRate / 2) / 20)) * canvas.width;
+                    const y = (0.5 - (dbResponse / 80)) * canvas.height;
+                    if (i === 0) canvasCtx.moveTo(x, y); else canvasCtx.lineTo(x, y);
+                }
+                canvasCtx.stroke();
+            };
+            draw();
+        }
+
+        // --- EXPORT LOGIC ---
+        async function exportWav() {
+            if (!audioBuffer) return;
+            controls.exportBtn.disabled = true;
+            controls.exportBtn.textContent = 'Processing...';
+
+            try {
+                const offlineCtx = new OfflineAudioContext(audioBuffer.numberOfChannels, audioBuffer.length, audioBuffer.sampleRate);
+                
+                const offlineSource = offlineCtx.createBufferSource();
+                offlineSource.buffer = audioBuffer;
+
+                const offLow = offlineCtx.createBiquadFilter();
+                const offMid = offlineCtx.createBiquadFilter();
+                const offHigh = offlineCtx.createBiquadFilter();
+
+                // Correctly assign parameters one by one
+                offLow.type = 'lowshelf';
+                offLow.frequency.value = lowFilter.frequency.value;
+                offLow.gain.value = bandBypassState.low ? 0 : lowFilter.gain.value;
+
+                offMid.type = 'peaking';
+                offMid.frequency.value = midFilter.frequency.value;
+                offMid.Q.value = midFilter.Q.value;
+                offMid.gain.value = bandBypassState.mid ? 0 : midFilter.gain.value;
+
+                offHigh.type = 'highshelf';
+                offHigh.frequency.value = highFilter.frequency.value;
+                offHigh.gain.value = bandBypassState.high ? 0 : highFilter.gain.value;
+
+                // Connect offline nodes
+                offlineSource.connect(offLow);
+                offLow.connect(offMid);
+                offMid.connect(offHigh);
+                offHigh.connect(offlineCtx.destination);
+                
+                offlineSource.start(0);
+                const renderedBuffer = await offlineCtx.startRendering();
+
+                const wav = bufferToWav(renderedBuffer);
+                const blob = new Blob([wav], { type: 'audio/wav' });
+
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = 'processed_eq.wav';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(a.href);
+
+            } catch (err) {
+                console.error("Export failed:", err);
+                alert("Sorry, the export failed. Please check the console for details.");
+            } finally {
+                controls.exportBtn.disabled = false;
+                controls.exportBtn.textContent = 'Export as WAV';
+            }
+        }
+
+        function bufferToWav(buffer) {
+            const numOfChan = buffer.numberOfChannels,
+                  len = buffer.length * numOfChan * 2 + 44,
+                  wavBuffer = new ArrayBuffer(len),
+                  view = new DataView(wavBuffer),
+                  channels = [],
+                  sampleRate = buffer.sampleRate;
+            
+            let offset = 0, pos = 0;
+
+            function setUint16(data) {
+                view.setUint16(pos, data, true);
+                pos += 2;
+            }
+            function setUint32(data) {
+                view.setUint32(pos, data, true);
+                pos += 4;
+            }
+
+            // Write WAVE header
+            setUint32(0x46464952); // "RIFF"
+            setUint32(len - 8); // file length - 8
+            setUint32(0x45564157); // "WAVE"
+
+            // Write "fmt " chunk
+            setUint32(0x20746d66); // "fmt "
+            setUint32(16); // chunk length
+            setUint16(1); // PCM
+            setUint16(numOfChan);
+            setUint32(sampleRate);
+            setUint32(sampleRate * 2 * numOfChan); // byte rate
+            setUint16(numOfChan * 2); // block align
+            setUint16(16); // bits per sample
+
+            // Write "data" chunk
+            setUint32(0x61746164); // "data"
+            setUint32(len - pos - 4); // chunk length
+
+            // Write PCM data
+            for (let i = 0; i < buffer.numberOfChannels; i++)
+                channels.push(buffer.getChannelData(i));
+
+            while (pos < len) {
+                for (let i = 0; i < numOfChan; i++) {
+                    let sample = Math.max(-1, Math.min(1, channels[i][offset])); // clamp
+                    sample = (sample < 0 ? sample * 0x8000 : sample * 0x7FFF) | 0; // scale to 16-bit
+                    view.setInt16(pos, sample, true);
+                    pos += 2;
+                }
+                offset++;
+            }
+            return wavBuffer;
+        }
+
+    </script>
+</body>
+</html>

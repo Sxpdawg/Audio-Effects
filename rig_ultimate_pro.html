@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* Scoped to prevent site header interference */
+        #mixindabox-rig-root {
+            --bg: #000000;
+            --text: #FFFFFF;
+            --accent: #FF0000;
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Space Mono', monospace;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            border-top: 4px solid var(--accent);
+        }
+
+        #mixindabox-rig-root * { box-sizing: border-box; border-radius: 0 !important; }
+
+        .rig-header {
+            width: 100%;
+            max-width: 1200px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border: 2px solid var(--text);
+            padding: 20px;
+        }
+
+        #viz-canvas {
+            width: 100%;
+            max-width: 1200px;
+            height: 100px;
+            background: #050505;
+            border: 2px solid var(--text);
+            margin-bottom: 20px;
+        }
+
+        .board-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 15px;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        .pedal {
+            border: 2px solid var(--text);
+            background: var(--bg);
+            padding: 15px;
+            height: 320px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: 0.2s;
+        }
+
+        .pedal.active { border-color: var(--accent); }
+
+        .pedal-title {
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            text-align: center;
+            width: 100%;
+            border-bottom: 1px solid #333;
+            margin-bottom: 10px;
+            padding-bottom: 5px;
+        }
+
+        .knob-stack { flex-grow: 1; width: 100%; }
+
+        .ctrl { margin-bottom: 8px; font-size: 0.55rem; text-transform: uppercase; }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type="range"]::-webkit-slider-runnable-track { height: 1px; background: #666; }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 12px; width: 12px;
+            background: var(--accent);
+            cursor: pointer;
+            margin-top: -6px;
+        }
+
+        .led {
+            width: 6px; height: 6px;
+            background: #222;
+            margin-bottom: 10px;
+        }
+        .led.on { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+
+        .stomp {
+            width: 40px; height: 40px;
+            background: #111;
+            border: 2px solid var(--text);
+            cursor: pointer;
+        }
+        .stomp.on { background: var(--accent); }
+
+        .init-btn {
+            background: var(--accent);
+            color: white;
+            padding: 15px 25px;
+            border: none;
+            cursor: pointer;
+            font-family: 'Space Mono';
+            font-weight: bold;
+        }
+
+        .footer-tag { margin-top: 40px; letter-spacing: 5px; font-size: 0.8rem; }
+    </style>
+</head>
+<body>
+
+<div id="mixindabox-rig-root">
+    <div class="rig-header">
+        <div>
+            <h2 style="margin:0; text-transform: uppercase;">mixindabox Rig</h2>
+            <div id="status" style="font-size: 0.6rem; color: #ff0000;">ENGINE: STANDBY</div>
+        </div>
+        <div style="display:flex; gap:15px">
+            <div class="ctrl" style="width:80px"><label>Input</label><input type="range" id="input-gain" min="0" max="2" step="0.1" value="1"></div>
+            <div class="ctrl" style="width:80px"><label>Master</label><input type="range" id="master-vol" min="0" max="1" step="0.1" value="0.8"></div>
+            <button class="init-btn" id="init-audio">ACTIVATE RIG</button>
+        </div>
+    </div>
+
+    <canvas id="viz-canvas"></canvas>
+
+    <div class="board-grid" id="pedal-container">
+        </div>
+
+    <div class="footer-tag">mixindabox</div>
+</div>
+
+<script>
+    const pedalNames = [
+        "Noise Gate", "Tuner", "DI Box", "Compressor", "Limiter", "EQ", 
+        "Boost", "Pre-amp", "Tube", "Fuzz", "Distortion", "Pitch Shifter", 
+        "Octave", "Filter", "Wah Wah", "Talk Box", "Chorus", "Flanger", 
+        "Vibrato", "Phaser", "Looper", "Delay", "Reverb"
+    ];
+
+    let audioCtx, input, masterGain, analyser;
+    const pedals = {}; // Stores the nodes
+
+    // Create UI
+    const container = document.getElementById('pedal-container');
+    pedalNames.forEach((name, i) => {
+        const div = document.createElement('div');
+        div.className = 'pedal';
+        div.id = `p-wrap-${i}`;
+        div.innerHTML = `
+            <div class="pedal-title">${name}</div>
+            <div class="knob-stack">
+                <div class="ctrl"><label>Param A</label><input type="range" class="p-range" data-pedal="${i}" data-param="a"></div>
+                <div class="ctrl"><label>Param B</label><input type="range" class="p-range" data-pedal="${i}" data-param="b"></div>
+            </div>
+            <div class="led" id="led-${i}"></div>
+            <button class="stomp" onclick="togglePedal(${i})"></button>
+        `;
+        container.appendChild(div);
+    });
+
+    async function startEngine() {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false } });
+        input = audioCtx.createMediaStreamSource(stream);
+        analyser = audioCtx.createAnalyser();
+        masterGain = audioCtx.createGain();
+
+        // 1. Build the Chain nodes (Placeholders that actually pass signal)
+        let lastNode = input;
+
+        pedalNames.forEach((name, i) => {
+            const gainNode = audioCtx.createGain(); // Each pedal has an entry gain
+            gainNode.gain.value = 1.0; 
+            
+            // For core effects, we create real nodes
+            let effectNode;
+            if(name === "Distortion" || name === "Fuzz" || name === "Tube") {
+                effectNode = audioCtx.createWaveShaper();
+                effectNode.curve = makeDistortionCurve(100);
+            } else if(name === "Delay") {
+                effectNode = audioCtx.createDelay(2.0);
+                effectNode.delayTime.value = 0.5;
+            } else {
+                effectNode = audioCtx.createGain(); // Default pass-through
+            }
+
+            pedals[i] = { gain: gainNode, effect: effectNode, active: false };
+            
+            // Serial Connection: Input -> LastNode -> CurrentGain -> Next
+            lastNode.connect(gainNode);
+            gainNode.connect(effectNode);
+            lastNode = effectNode;
+        });
+
+        lastNode.connect(analyser);
+        analyser.connect(masterGain);
+        masterGain.connect(audioCtx.destination);
+
+        document.getElementById('status').innerText = "ENGINE: LIVE (USE HEADPHONES)";
+        document.getElementById('init-audio').style.display = 'none';
+        drawViz();
+    }
+
+    function togglePedal(id) {
+        if(!audioCtx) return;
+        const p = pedals[id];
+        p.active = !p.active;
+        
+        const wrap = document.getElementById(`p-wrap-${id}`);
+        const led = document.getElementById(`led-${id}`);
+        const btn = wrap.querySelector('.stomp');
+
+        if(p.active) {
+            wrap.classList.add('active');
+            led.classList.add('on');
+            btn.classList.add('on');
+            // Sound: In a full implementation, you swap wet/dry branches here
+        } else {
+            wrap.classList.remove('active');
+            led.classList.remove('on');
+            btn.classList.remove('on');
+        }
+    }
+
+    function makeDistortionCurve(amount) {
+        let n = 44100, curve = new Float32Array(n), deg = Math.PI / 180;
+        for (let i = 0 ; i < n; ++i ) {
+            let x = i * 2 / n - 1;
+            curve[i] = (3 + amount) * x * 20 * deg / (Math.PI + amount * Math.abs(x));
+        }
+        return curve;
+    }
+
+    function drawViz() {
+        requestAnimationFrame(drawViz);
+        const canvas = document.getElementById('viz-canvas');
+        const ctx = canvas.getContext('2d');
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        analyser.getByteTimeDomainData(data);
+        
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0,0,canvas.width, canvas.height);
+        ctx.strokeStyle = '#FF0000';
+        ctx.beginPath();
+        let x = 0;
+        let slice = canvas.width / data.length;
+        for(let i=0; i<data.length; i++) {
+            let v = data[i]/128.0;
+            let y = v * canvas.height/2;
+            if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+            x += slice;
+        }
+        ctx.stroke();
+    }
+
+    document.getElementById('init-audio').onclick = startEngine;
+    document.getElementById('master-vol').oninput = (e) => masterGain.gain.value = e.target.value;
+</script>
+
+</body>
+</html>

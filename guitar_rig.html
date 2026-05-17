@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>mixindabox Guitar Rig</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #000000;
+            --text-color: #FFFFFF;
+            --accent-color: #FF0000;
+            --border-width: 2px;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Space Mono', monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .rig-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            justify-content: center;
+            max-width: 1000px;
+            border: var(--border-width) solid var(--text-color);
+            padding: 40px;
+            position: relative;
+        }
+
+        .rig-header {
+            position: absolute;
+            top: -15px;
+            left: 20px;
+            background: var(--bg-color);
+            padding: 0 10px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        /* Pedal Styling */
+        .pedal {
+            width: 200px;
+            height: 320px;
+            border: var(--border-width) solid var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 15px;
+            box-sizing: border-box;
+            background: var(--bg-color);
+            position: relative;
+        }
+
+        .pedal-label {
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            border-bottom: 1px solid var(--text-color);
+            width: 100%;
+            text-align: center;
+            padding-bottom: 5px;
+        }
+
+        /* Controls */
+        .knob-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            width: 100%;
+            margin-bottom: 20px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-size: 0.7rem;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 60px;
+            background: transparent;
+            transform: rotate(-90deg);
+            margin: 25px 0;
+        }
+
+        input[type="range"]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 2px;
+            background: var(--text-color);
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 15px;
+            width: 15px;
+            background: var(--accent-color);
+            cursor: pointer;
+            margin-top: -7px;
+        }
+
+        /* Wah Slider is different */
+        .wah-slider {
+            transform: none !important;
+            width: 100% !important;
+            margin: 40px 0 !important;
+        }
+
+        /* Stomp Button */
+        .stomp-btn {
+            width: 50px;
+            height: 50px;
+            background-color: var(--accent-color);
+            border: none;
+            cursor: pointer;
+            margin-top: auto;
+            transition: transform 0.1s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .stomp-btn:active {
+            transform: scale(0.9);
+        }
+
+        .stomp-btn.off {
+            background-color: #330000;
+            border: 1px solid var(--accent-color);
+        }
+
+        .led {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--accent-color);
+            margin-bottom: 10px;
+            box-shadow: 0 0 10px var(--accent-color);
+        }
+
+        .led.off {
+            background: #222;
+            box-shadow: none;
+        }
+
+        footer {
+            margin-top: 40px;
+            font-size: 0.8rem;
+            letter-spacing: 5px;
+            text-transform: uppercase;
+            color: var(--text-color);
+        }
+
+        .master-controls {
+            margin-bottom: 20px;
+            display: flex;
+            gap: 20px;
+        }
+
+        .status-msg {
+            font-size: 0.7rem;
+            color: var(--accent-color);
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="master-controls">
+        <button id="start-audio" style="background: var(--accent-color); color: white; border: none; padding: 10px 20px; font-family: 'Space Mono'; cursor: pointer;">INITIALIZE RIG</button>
+    </div>
+
+    <div class="rig-container">
+        <div class="rig-header">SIGNAL CHAIN</div>
+
+        <div class="pedal">
+            <div class="pedal-label">DISTORT</div>
+            <div class="knob-container">
+                <div class="control-group">
+                    <input type="range" id="dist-gain" min="1" max="100" value="50">
+                    <span>GAIN</span>
+                </div>
+                <div class="control-group">
+                    <input type="range" id="dist-tone" min="100" max="5000" value="2000">
+                    <span>TONE</span>
+                </div>
+            </div>
+            <div class="led" id="led-dist"></div>
+            <button class="stomp-btn" id="bypass-dist"></button>
+        </div>
+
+        <div class="pedal">
+            <div class="pedal-label">WAH-WAH</div>
+            <div class="control-group" style="width: 100%;">
+                <input type="range" id="wah-sweep" class="wah-slider" min="200" max="2500" value="800">
+                <span>SWEEP</span>
+            </div>
+            <div class="led" id="led-wah"></div>
+            <button class="stomp-btn" id="bypass-wah"></button>
+        </div>
+
+        <div class="pedal">
+            <div class="pedal-label">TREMOLO</div>
+            <div class="knob-container">
+                <div class="control-group">
+                    <input type="range" id="trem-rate" min="0.1" max="10" step="0.1" value="4">
+                    <span>RATE</span>
+                </div>
+                <div class="control-group">
+                    <input type="range" id="trem-depth" min="0" max="1" step="0.1" value="0.5">
+                    <span>DEPTH</span>
+                </div>
+            </div>
+            <div class="led" id="led-trem"></div>
+            <button class="stomp-btn" id="bypass-trem"></button>
+        </div>
+    </div>
+
+    <div class="status-msg" id="status">AUDIO ENGINE: STANDBY</div>
+
+    <footer>mixindabox</footer>
+
+    <script>
+        let audioCtx;
+        let inputSource;
+        
+        // Nodes
+        let distortionNode;
+        let wahFilter;
+        let tremoloGain;
+        let tremoloOsc;
+
+        const startBtn = document.getElementById('start-audio');
+        const statusMsg = document.getElementById('status');
+
+        async function initAudio() {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                inputSource = audioCtx.createMediaStreamSource(stream);
+                
+                // Build Chain
+                distortionNode = audioCtx.createWaveShaper();
+                distortionNode.curve = makeDistortionCurve(50);
+                
+                wahFilter = audioCtx.createBiquadFilter();
+                wahFilter.type = 'bandpass';
+                wahFilter.frequency.value = 800;
+                wahFilter.Q.value = 10;
+
+                tremoloGain = audioCtx.createGain();
+                tremoloOsc = audioCtx.createOscillator();
+                tremoloOsc.type = 'sine';
+                tremoloOsc.frequency.value = 4;
+                
+                const tremAmp = audioCtx.createGain();
+                tremAmp.gain.value = 0.5;
+                
+                tremoloOsc.connect(tremAmp);
+                tremAmp.connect(tremoloGain.gain);
+                tremoloOsc.start();
+
+                // Connect Chain
+                inputSource.connect(distortionNode);
+                distortionNode.connect(wahFilter);
+                wahFilter.connect(tremoloGain);
+                tremoloGain.connect(audioCtx.destination);
+
+                statusMsg.innerText = "AUDIO ENGINE: LIVE (MIC INPUT ACTIVE)";
+                startBtn.style.display = 'none';
+
+            } catch (err) {
+                statusMsg.innerText = "ERROR: MIC ACCESS DENIED";
+                console.error(err);
+            }
+        }
+
+        function makeDistortionCurve(amount) {
+            let k = typeof amount === 'number' ? amount : 50,
+                n_samples = 44100,
+                curve = new Float32Array(n_samples),
+                deg = Math.PI / 180,
+                i = 0,
+                x;
+            for ( ; i < n_samples; ++i ) {
+                x = i * 2 / n_samples - 1;
+                curve[i] = ( 3 + k ) * x * 20 * deg / ( Math.PI + k * Math.abs(x) );
+            }
+            return curve;
+        };
+
+        // UI Listeners
+        document.getElementById('dist-gain').addEventListener('input', (e) => {
+            if(distortionNode) distortionNode.curve = makeDistortionCurve(parseInt(e.target.value));
+        });
+
+        document.getElementById('wah-sweep').addEventListener('input', (e) => {
+            if(wahFilter) wahFilter.frequency.value = e.target.value;
+        });
+
+        document.getElementById('trem-rate').addEventListener('input', (e) => {
+            if(tremoloOsc) tremoloOsc.frequency.value = e.target.value;
+        });
+
+        // Toggle logic (Visual Only for bypass simulation)
+        const setupToggle = (btnId, ledId) => {
+            const btn = document.getElementById(btnId);
+            const led = document.getElementById(ledId);
+            btn.addEventListener('click', () => {
+                btn.classList.toggle('off');
+                led.classList.toggle('off');
+            });
+        }
+
+        setupToggle('bypass-dist', 'led-dist');
+        setupToggle('bypass-wah', 'led-wah');
+        setupToggle('bypass-trem', 'led-trem');
+
+        startBtn.addEventListener('click', () => {
+            if (!audioCtx) initAudio();
+        });
+    </script>
+</body>
+</html>
